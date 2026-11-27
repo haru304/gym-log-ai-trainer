@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ジム記録</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<style>
+/* Layout: one-handed phone log. Sticky date bar on top, tabs below, exercise rows as two-line cards. Month tab = calendar grid + part tally. */
+:root{
+  --bg:#eceff1; --surface:#ffffff; --ink:#15191c; --mute:#5b656d; --line:#d6dbdf;
+  --accent:#d9481c; --accent-ink:#ffffff; --ok:#1c8a4b; --okbg:#e1f2e8; --field:#f4f6f7;
+  --p-back:#2f6fb5; --p-chest:#c2412d; --p-shoulder:#8a5cc2; --p-legs:#1f8a70; --p-abs:#b8860b; --p-cardio:#6b7780; --p-arms:#b0477f;
+  --f-head:"Barlow Condensed","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111314; --surface:#1a1d1f; --ink:#eceff1; --mute:#98a2a9; --line:#2c3135;
+    --accent:#ff7d52; --accent-ink:#1c0d06; --ok:#4cc57f; --okbg:#15301f; --field:#222629;
+    --p-back:#6ea8ea; --p-chest:#f07a63; --p-shoulder:#b994ea; --p-legs:#4fc7a4; --p-abs:#e3b341; --p-cardio:#9aa6ae; --p-arms:#e58ab8; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111314; --surface:#1a1d1f; --ink:#eceff1; --mute:#98a2a9; --line:#2c3135;
+  --accent:#ff7d52; --accent-ink:#1c0d06; --ok:#4cc57f; --okbg:#15301f; --field:#222629;
+  --p-back:#6ea8ea; --p-chest:#f07a63; --p-shoulder:#b994ea; --p-legs:#4fc7a4; --p-abs:#e3b341; --p-cardio:#9aa6ae; --p-arms:#e58ab8; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-block:0 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:20}
+.wrap{max-width:560px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);padding:10px 0 8px}
+.datebar{display:flex;align-items:center;gap:8px}
+.datebar .d{flex:1;min-width:0;font-family:var(--f-head);font-weight:700;font-size:34px;line-height:1.1;letter-spacing:.01em}
+.datebar .d small{display:block;font-family:var(--f-body);font-weight:500;font-size:12.5px;color:var(--mute);letter-spacing:0;margin-top:2px;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.nav{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:18px}
+.today-btn{height:44px;padding:0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:700}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs button{height:40px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mute)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.chip{height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;color:var(--mute)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.chip.planned::after{content:"予定";font-size:10px;margin-left:6px;opacity:.7}
+.hint{font-size:12.5px;color:var(--mute);margin:4px 0 0}
+.part{margin-top:18px}
+.part-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.part-h h2{margin:0;font-family:var(--f-head);font-size:24px;font-weight:700;letter-spacing:.02em;flex:1;min-width:0}
+.part-h .cnt{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.part-h .all{height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:700}
+.ex{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.ex.done{border-color:var(--ok);background:var(--okbg)}
+.ex-top{display:flex;align-items:center;gap:12px}
+.chk{flex:none;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:22px;font-weight:700;color:transparent}
+.ex.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.nm{min-width:0;flex:1}
+.nm b{display:block;font-weight:700;font-size:15.5px;overflow-wrap:anywhere}
+.nm small{display:block;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.lk{display:flex;flex-wrap:wrap;gap:14px;margin-top:3px}
+.lk a{font-size:12.5px;font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:2px;padding:4px 0}
+.nmb{display:block;width:100%;text-align:left;padding:0}
+.nm small.mine{color:var(--ok);font-weight:700;font-size:13px}
+.tg{flex:none;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:700;color:var(--mute)}
+.sets{margin-top:10px}
+.sethd,.setrow{display:grid;grid-template-columns:18px minmax(0,1.25fr) 12px minmax(0,1fr) 32px;gap:6px;align-items:center}
+.sethd{font-size:11px;color:var(--mute);margin-bottom:2px;text-align:center}
+.setrow{margin-bottom:6px}
+.setrow .si{font-family:var(--f-head);font-weight:700;font-size:16px;color:var(--mute);text-align:center}
+.setrow .x{text-align:center;color:var(--mute)}
+.stp{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:3px;align-items:center}
+.stp button{height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:18px;font-weight:700}
+.stp input{text-align:center;padding:0 2px}
+.setrow .del{height:44px;border-radius:9px;color:var(--mute);font-size:14px}
+.addset{width:100%;min-height:40px;border:1px dashed var(--line);border-radius:10px;font-size:13.5px;font-weight:700;color:var(--mute);margin-top:2px}
+.only{margin:10px 0 0}
+.allbtm{margin:28px 0 8px}
+.only .chip[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+body.kb header{position:static}
+body.kb .status{display:none}
+body.kb{padding-bottom:60vh}
+.ex{scroll-margin-top:8px}.setrow{scroll-margin-top:90px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:8px}
+.seg button{min-height:38px;border-radius:9px;font-size:13px;font-weight:700;color:var(--mute);padding:4px 6px}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.ex-in{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;margin-top:8px}
+.ex-in.one{grid-template-columns:1fr}
+.fld{display:block;min-width:0}
+.fld span{display:block;font-size:11px;color:var(--mute);margin:0 0 2px 2px}
+input[type=text],input[type=date],textarea{width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:16px;font-variant-numeric:tabular-nums;padding:0 10px}
+textarea{height:auto;min-height:84px;padding:10px;line-height:1.5;resize:vertical}
+.note{margin-top:22px}
+.note label{font-weight:700;font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.row .dt{font-family:var(--f-head);font-weight:700;font-size:22px;min-width:72px;font-variant-numeric:tabular-nums}
+.row .tt{flex:1;min-width:0;overflow-wrap:anywhere}
+.row .tt small{display:block;color:var(--mute);font-size:12px}
+.badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--field);color:var(--mute);white-space:nowrap}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.now{background:var(--accent);color:var(--accent-ink)}
+.card.off{opacity:.62}
+details.card summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px}
+details.card summary::-webkit-details-marker{display:none}
+details ul{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--mute)}
+details li.d{color:var(--ink)}
+.empty{padding:28px 8px;text-align:center;color:var(--mute)}
+.stat{display:flex;gap:10px;margin:14px 0 10px}
+.stat div{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:var(--f-head);font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--mute)}
+/* month view */
+.mbar{display:flex;align-items:center;gap:8px;margin-top:14px}
+.mbar h2{flex:1;margin:0;text-align:center;font-family:var(--f-head);font-size:28px;font-weight:700;letter-spacing:.02em}
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;margin-top:10px}
+.cal-h,.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal-h span{text-align:center;font-size:11px;color:var(--mute);padding:2px 0 4px}
+.cal-h span:first-child{color:var(--p-chest)}
+.cell{min-height:58px;border-radius:8px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;background:none}
+.cell .n{font-size:12px;font-variant-numeric:tabular-nums;color:var(--mute);line-height:1.3}
+.cell.went{background:var(--field)}
+.cell.went .n{color:var(--ink);font-weight:700}
+.cell.today .n{background:var(--accent);color:var(--accent-ink);border-radius:9px;padding:0 6px}
+.cell.blank{visibility:hidden}
+.tag{display:block;width:100%;font-size:10.5px;line-height:1.35;font-weight:700;border-radius:4px;color:#fff;white-space:nowrap;overflow:hidden}
+.t-back{background:var(--p-back)}.t-chest{background:var(--p-chest)}.t-shoulder{background:var(--p-shoulder)}
+.t-legs{background:var(--p-legs)}.t-abs{background:var(--p-abs)}.t-arms{background:var(--p-arms)}.t-cardio{background:var(--p-cardio)}
+:root[data-theme="dark"] .tag:not(.plan){color:#111314}
+.cal .tag.plan{background:none;color:var(--mute);border:1px dashed var(--line);line-height:1.2}
+.cal .tag.plan.t-back{color:var(--p-back);border-color:var(--p-back)}.cal .tag.plan.t-chest{color:var(--p-chest);border-color:var(--p-chest)}.cal .tag.plan.t-shoulder{color:var(--p-shoulder);border-color:var(--p-shoulder)}
+.cal .tag.plan.t-legs{color:var(--p-legs);border-color:var(--p-legs)}.cal .tag.plan.t-arms{color:var(--p-arms);border-color:var(--p-arms)}.cal .tag.plan.t-abs{color:var(--p-abs);border-color:var(--p-abs)}.cal .tag.plan.t-cardio{color:var(--p-cardio);border-color:var(--p-cardio)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag:not(.plan){color:#111314}}
+.tally{margin-top:12px}
+.tally h3{margin:0 0 8px;font-size:13px;font-weight:700}
+.tl{display:grid;grid-template-columns:4.5em minmax(0,1fr) 2.6em;align-items:center;gap:8px;margin-bottom:6px;font-size:13.5px}
+.tl .bar{height:12px;border-radius:6px;background:var(--field);overflow:hidden}
+.tl .bar i{display:block;height:100%;border-radius:6px}
+.tl b{text-align:right;font-variant-numeric:tabular-nums}
+.tl .last{grid-column:2/4;margin-top:-4px;font-size:11.5px;color:var(--mute)}
+.src{font-size:10.5px;font-weight:700;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.status{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));
+  font-size:13px;color:var(--mute);text-align:center}
+.status.err{color:var(--accent);font-weight:700}
+.bodycard{margin-top:14px}
+.bodycard summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:700}
+.bodycard summary::-webkit-details-marker{display:none}
+.bodycard .bd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.bodycard .lbl{font-size:12px;color:var(--mute);margin:12px 0 4px;font-weight:500}
+.bodycard .chips{margin:0 0 4px}
+.bodycard .chip{height:36px;padding:0 12px}
+.bodycard .hrs{max-width:170px}
+.mn{margin-top:12px}
+.mn h3{margin:0 0 6px;font-size:13px;font-weight:700}
+.mn ul{margin:0;padding:0;list-style:none;font-size:13.5px}
+.mn li{display:flex;gap:8px;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line)}
+.mn li span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.mn .why{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+@media (prefers-reduced-motion:no-preference){.chk,.chip,.ex{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap" id="root">
+  <header>
+    <div class="datebar">
+      <button class="nav" id="prev" aria-label="前の日">‹</button>
+      <div class="d" id="dlabel">–<small id="dplan"></small></div>
+      <button class="today-btn" id="gotoday">今日</button>
+      <button class="nav" id="next" aria-label="次の日">›</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-today" data-tab="today" aria-selected="true">記録</button>
+      <button role="tab" id="t-month" data-tab="month" aria-selected="false">月</button>
+      <button role="tab" id="t-hist" data-tab="hist" aria-selected="false">履歴</button>
+    </div>
+  </header>
+  <main id="main"><p class="empty">読み込み中…</p></main>
+</div>
+<div class="status" id="status">接続中…</div>
+
+<script>
+(function(){
+"use strict";
+var PARTS={
+  back:{name:"背中",short:"背",g:"back"},
+  back1:{name:"背中",ex:"back",short:"背",g:"back"},
+  back2:{name:"背中",ex:"back",short:"背",g:"back"},
+  chest:{name:"胸",short:"胸",g:"chest"},
+  shoulder:{name:"肩",short:"肩",g:"shoulder"},
+  legs:{name:"脚",short:"脚",g:"legs"},
+  arms:{name:"腕",short:"腕",g:"arms"},
+  abs:{name:"腹筋",short:"腹",g:"abs"},
+  cardio:{name:"有酸素",short:"有",g:"cardio"}
+};
+var GROUPS=[["back","背中"],["chest","胸"],["shoulder","肩"],["legs","脚"],["arms","腕"],["abs","腹筋"],["cardio","有酸素"]];
+var ORDER=["back","chest","shoulder","legs","arms","abs","cardio"];
+/* t:"m"＝ジムの機械でやる種目、t:"f"＝ダンベル・バーベル・自重でやる種目 */
+var EX={
+  back:[
+    {id:"seatedrow",t:"m",name:"シーテッドロー",w:"",r:"10",s:"3"},
+    {id:"highrow",t:"m",name:"ハイロウ",w:"",r:"10",s:"2"},
+    {id:"rotary",t:"m",name:"ロータリープルダウン",w:"",r:"10",s:"3"},
+    {id:"lat",t:"m",name:"ラット/ロングプル",note:"リストストラップ",w:"",r:"10",s:"3"},
+    {id:"tbar",t:"m",name:"Tバーロウ",w:"",r:"10",s:"3"},
+    {id:"aschin",t:"m",name:"アシストチンニング（補助つき懸垂）",note:"補助の重さ",w:"",r:"10",s:"3"},
+    {id:"cablepull",t:"m",name:"ケーブルプルオーバー",w:"",r:"10",s:"3"},
+    {id:"backext",t:"m",name:"バックエクステンション（ベンチ）",w:"自重",r:"10",s:"3"},
+    {id:"dbrow",t:"f",name:"ワンハンドダンベルロー",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"chinup",t:"f",name:"懸垂（自重）",w:"自重",r:"",s:"3"},
+    {id:"deadlift",t:"f",name:"デッドリフト（バーベル）",note:"フォーム優先。腰に不安がある日はやらない",w:"",r:"8",s:"3"},
+    {id:"dbshrug",t:"f",name:"ダンベルシュラッグ",note:"片手の重さ",w:"",r:"10",s:"3"}
+  ],
+  chest:[
+    {id:"butterfly",t:"m",name:"バタフライ&リアデルト（先行）",w:"",r:"10",s:"3"},
+    {id:"smith",t:"m",name:"スミスマシン",w:"",r:"10",s:"3"},
+    {id:"chestpress",t:"m",name:"チェストプレス",w:"",r:"10",s:"3"},
+    {id:"inclinepress",t:"m",name:"インクラインチェストプレス",w:"",r:"10",s:"3"},
+    {id:"cableU",t:"m",name:"ケーブル上部",w:"",r:"10",s:"3"},
+    {id:"cableL",t:"m",name:"ケーブル下部",w:"",r:"10",s:"3"},
+    {id:"benchpress",t:"f",name:"ベンチプレス（バーベル）",w:"",r:"10",s:"3"},
+    {id:"dbpress",t:"f",name:"ダンベルプレス",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"inclinedb",t:"f",name:"インクラインダンベルプレス",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"dbfly",t:"f",name:"ダンベルフライ",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"pushup",t:"f",name:"腕立て伏せ",w:"自重",r:"",s:"3"}
+  ],
+  shoulder:[
+    {id:"shpress",t:"m",name:"ショルダープレス",note:"腹筋ブレース・足90度・骨盤固める",w:"",r:"10",s:"3"},
+    {id:"shpressPL",t:"m",name:"ショルダープレス（プレート式）",w:"",r:"10",s:"3"},
+    {id:"rear",t:"m",name:"バタフライ&リアデルト（リア）",w:"",r:"10",s:"3"},
+    {id:"cablelat",t:"m",name:"ケーブルサイドレイズ",w:"",r:"10",s:"3"},
+    {id:"facepull",t:"m",name:"フェイスプル",note:"重すぎ注意",w:"",r:"10",s:"3"},
+    {id:"cablefront",t:"m",name:"ケーブルフロントレイズ",w:"",r:"10",s:"3"},
+    {id:"sidelat",t:"f",name:"サイドレイズ（ダンベル）",note:"前傾で肩から上げる。片手の重さ",w:"",r:"10",s:"3"},
+    {id:"frontraise",t:"f",name:"フロントレイズ（ダンベル）",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"dbshpress",t:"f",name:"ダンベルショルダープレス",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"dbrear",t:"f",name:"ダンベルリアレイズ",note:"片手の重さ",w:"",r:"10",s:"3"}
+  ],
+  legs:[
+    {id:"legpress",t:"m",name:"パワーレッグプレス45度",w:"",r:"10",s:"3"},
+    {id:"seatedpress",t:"m",name:"シーテッドレッグプレス",w:"",r:"10",s:"3"},
+    {id:"hack",t:"m",name:"ハックスクワット",w:"",r:"10",s:"3"},
+    {id:"smithsquat",t:"m",name:"スミスマシンスクワット",w:"",r:"10",s:"3"},
+    {id:"legext",t:"m",name:"レッグエクステンション・カール",w:"",r:"10",s:"3"},
+    {id:"seatedcurl",t:"m",name:"シーテッドレッグカール",w:"",r:"10",s:"3"},
+    {id:"adduct",t:"m",name:"ヒップアダクター/アブダクター",w:"",r:"10",s:"3"},
+    {id:"hipthrust",t:"m",name:"ヒップスラスト",w:"",r:"10",s:"3"},
+    {id:"fullbody",t:"m",name:"フルボディトレーナー",w:"",r:"10",s:"3"},
+    {id:"backsquat",t:"f",name:"バックスクワット（バーベル）",note:"前半・軽量からフォーム優先",w:"",r:"10",s:"3"},
+    {id:"goblet",t:"f",name:"ゴブレットスクワット（ダンベル）",w:"",r:"10",s:"3"},
+    {id:"bulgarian",t:"f",name:"ブルガリアンスクワット",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"lunge",t:"f",name:"ランジ",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"dbrdl",t:"f",name:"ダンベルルーマニアンデッドリフト",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"calf",t:"f",name:"カーフレイズ",w:"自重",r:"15",s:"3"}
+  ],
+  arms:[
+    {id:"curl",t:"m",name:"アームカール（マシン・二頭）",w:"",r:"10",s:"3"},
+    {id:"bbcurl",t:"m",name:"アームカールラック（バーベル・二頭）",w:"",r:"10",s:"3"},
+    {id:"cablecurl",t:"m",name:"ケーブルカール（二頭）",w:"",r:"10",s:"3"},
+    {id:"dip",t:"m",name:"シーテッドディップ（三頭）",note:"脇を締める",w:"",r:"10",s:"3"},
+    {id:"asdip",t:"m",name:"アシストディップ（三頭）",note:"補助の重さ",w:"",r:"10",s:"3"},
+    {id:"pressdown",t:"m",name:"ケーブルプレスダウン（三頭）",w:"",r:"10",s:"3"},
+    {id:"ohext",t:"m",name:"ケーブルオーバーヘッドエクステンション（三頭）",w:"",r:"10",s:"3"},
+    {id:"cablerev",t:"m",name:"ケーブルリバースカール（前腕）",w:"",r:"10",s:"2"},
+    {id:"dbcurl",t:"f",name:"ダンベルアームカール（二頭）",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"hammer",t:"f",name:"ダンベルハンマーカール（二頭・前腕）",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"incline",t:"f",name:"インクラインダンベルカール（二頭）",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"dbext",t:"f",name:"ダンベルフレンチプレス（三頭）",w:"",r:"10",s:"3"},
+    {id:"kickback",t:"f",name:"ダンベルキックバック（三頭）",note:"片手の重さ",w:"",r:"10",s:"3"},
+    {id:"wrist",t:"f",name:"前腕リストカール",w:"",r:"10",s:"2"},
+    {id:"revcurl",t:"f",name:"前腕リバースカール",w:"",r:"10",s:"2"}
+  ],
+  abs:[
+    {id:"abdominal",t:"m",name:"アブドミナル（マシン）",w:"",r:"10",s:"3"},
+    {id:"torso",t:"m",name:"ロータリートルソー",w:"",r:"10",s:"3"},
+    {id:"abbench",t:"m",name:"アブクランチベンチ",w:"自重",r:"15",s:"3"},
+    {id:"cablecrunch",t:"m",name:"ケーブルクランチ",w:"",r:"10",s:"3"},
+    {id:"roller",t:"f",name:"腹筋ローラー",note:"ウォームアップ直後",kind:"free",w:"10回×3",r:"",s:""},
+    {id:"plank",t:"f",name:"プランク",kind:"free",w:"60秒×3",r:"",s:""},
+    {id:"legraise",t:"f",name:"レッグレイズ",kind:"free",w:"15回×3",r:"",s:""},
+    {id:"crunch",t:"f",name:"クランチ",kind:"free",w:"20回×3",r:"",s:""}
+  ],
+  cardio:[
+    {id:"bike",t:"m",name:"バイク",note:"睡眠6h未満・HRV80未満なら見送り",kind:"free",w:"10分",r:"",s:""},
+    {id:"run",t:"m",name:"ランニング",kind:"free",w:"",r:"",s:""}
+  ]
+};
+/* 種目の説明リンク：やり方＝YouTubeの検索結果、器具＝MACHに書いたページ */
+var MACH={}; /* 種目ID→自分のジムの器具ページのURL（任意）。例：{seatedrow:"https://example.com/seated-row"} */
+var HOW={tbar:"Tバーロウ やり方",aschin:"アシストチンニング マシン やり方",cablepull:"ケーブルプルオーバー 広背筋 やり方",backext:"バックエクステンション ベンチ やり方",dbrow:"ワンハンドローイング やり方",chinup:"懸垂 やり方 初心者",deadlift:"デッドリフト フォーム 初心者",dbshrug:"ダンベルシュラッグ やり方",chestpress:"チェストプレス マシン やり方",inclinepress:"インクラインチェストプレス マシン やり方",benchpress:"ベンチプレス フォーム 初心者",dbpress:"ダンベルプレス やり方",inclinedb:"インクラインダンベルプレス やり方",dbfly:"ダンベルフライ やり方",pushup:"腕立て伏せ 正しいフォーム",shpressPL:"ショルダープレス プレートロード やり方",cablefront:"ケーブルフロントレイズ やり方",frontraise:"フロントレイズ やり方",dbshpress:"ダンベルショルダープレス やり方",dbrear:"リアレイズ ダンベル やり方",seatedpress:"レッグプレス マシン やり方",hack:"ハックスクワット やり方",smithsquat:"スミスマシン スクワット やり方",hipthrust:"ヒップスラスト マシン やり方",fullbody:"フルボディトレーナー マシン 使い方",goblet:"ゴブレットスクワット やり方",bulgarian:"ブルガリアンスクワット やり方",lunge:"ダンベルランジ やり方",dbrdl:"ダンベル ルーマニアンデッドリフト やり方",calf:"カーフレイズ やり方",abdominal:"アブドミナルクランチ マシン やり方",torso:"ロータリートルソー やり方",abbench:"デクライン クランチ ベンチ やり方",cablecrunch:"ケーブルクランチ やり方",plank:"プランク 正しいフォーム",legraise:"レッグレイズ やり方",crunch:"クランチ 腹筋 やり方",seatedrow:"シーテッドロー マシン やり方",highrow:"ハイロー プレートロード やり方",rotary:"ラットプルダウン プレートロード やり方",lat:"ラットプルダウン やり方",curl:"アームカール マシン やり方",curlfull:"アームカール マシン やり方",wrist:"ダンベル リストカール やり方",butterfly:"ペックフライ マシン やり方",smith:"スミスマシン ベンチプレス やり方",cableU:"ケーブルクロスオーバー 上部 やり方",cableL:"ケーブルクロスオーバー 下部 やり方",dip:"シーテッドディップ マシン やり方",sidelat:"サイドレイズ やり方",cablelat:"ケーブルサイドレイズ やり方",rear:"リアデルトフライ マシン やり方",facepull:"フェイスプル やり方",shpress:"ショルダープレス マシン やり方",backsquat:"バックスクワット フォーム 初心者",legpress:"45度レッグプレス やり方",legext:"レッグエクステンション やり方",seatedcurl:"シーテッドレッグカール やり方",adduct:"アダクター アブダクター マシン やり方",roller:"腹筋ローラー 膝コロ やり方",bike:"エアロバイク 有酸素 やり方",run:"ランニング フォーム 初心者",dbcurl:"ダンベルカール やり方",hammer:"ハンマーカール やり方",incline:"インクラインダンベルカール やり方",bbcurl:"バーベルカール やり方",cablecurl:"ケーブルカール やり方",asdip:"アシストディップス マシン やり方",pressdown:"ケーブルプレスダウン やり方",ohext:"ケーブル オーバーヘッドエクステンション 三頭 やり方",dbext:"ダンベル フレンチプレス やり方",kickback:"ダンベル キックバック やり方",revcurl:"リバースリストカール やり方",cablerev:"ケーブル リバースカール やり方"};
+function linksOf(ex){
+  var q=HOW[ex.id]||(ex.name+" やり方"),h=ex.url?'<a href="'+ex.url+'" target="_blank" rel="noopener">いつもの動画</a>':'<a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank" rel="noopener">やり方（動画）</a>';
+  if(MACH[ex.id])h+='<a href="'+esc(MACH[ex.id])+'" target="_blank" rel="noopener">器具の写真</a>';
+  return '<span class="lk">'+h+'</span>';
+}
+function exOf(pk){var p=PARTS[pk];return EX[p.ex||pk]||[];}
+/* 「腕」を選んだ日は、腕の種目を腕の欄だけに出す（背中・胸の欄と二重にしない） */
+function exIn(parts,pk){
+  var l=exOf(pk);
+  if(pk==="arms"||!parts||parts.indexOf("arms")<0)return l;
+  var ids={};EX.arms.forEach(function(e){ids[e.id]=1;});
+  return l.filter(function(e){return !ids[e.id];});
+}
+var WD=["日","月","火","水","木","金","土"];
+function jstToday(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10);}
+function addDays(d,n){var t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
+function dparts(d){var t=new Date(d+"T00:00:00Z");return {m:t.getUTCMonth()+1,d:t.getUTCDate(),w:WD[t.getUTCDay()]};}
+function md(d){var p=dparts(d);return p.m+"/"+p.d;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function addMonths(m,n){var y=+m.slice(0,4),mo=+m.slice(5,7)-1+n;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+"-"+(mo<9?"0":"")+(mo+1);}
+
+var subTab={},openEx={},onlyDone=false;
+var db=null,sessions={},plan=null,tab="today",date=jstToday(),cur=null,mon=jstToday().slice(0,7);
+var dirty=false,saving=false,failed=false,saveTimer=null;
+var $main=document.getElementById("main"),$st=document.getElementById("status");
+
+function setStatus(t,err){$st.textContent=t;$st.className="status"+(err?" err":"");}
+function planFor(d){if(!plan||!plan.days)return null;for(var i=0;i<plan.days.length;i++)if(plan.days[i].date===d)return plan.days[i];return null;}
+function norm(parts){
+  var o=[];(parts||[]).forEach(function(k){if(k==="back1"||k==="back2")k="back";if(PARTS[k]&&o.indexOf(k)<0)o.push(k);});
+  o.sort(function(a,b){return ORDER.indexOf(a)-ORDER.indexOf(b);});return o;
+}
+function partOfId(id){if(id==="curlfull")id="curl";for(var i=0;i<ORDER.length;i++){var l=EX[ORDER[i]]||[];for(var j=0;j<l.length;j++)if(l[j].id===id)return ORDER[i];}return null;}
+/* 予定の部位＋メニューにある種目の部位（腕など） */
+function planParts(p){
+  if(!p||p.off)return [];
+  var o=(p.parts||[]).slice();(p.menu||[]).forEach(function(m){var k=partOfId(m.id);if(k)o.push(k);});
+  return norm(o);
+}
+/* 記録の部位：選んだ部位＋✅した種目の部位 */
+function sessParts(s){var o=((s&&s.parts)||[]).slice();if(s&&s.items)for(var k in s.items){if(s.items[k]&&s.items[k].done){var pk=partOfId(k);if(pk)o.push(pk);}}return norm(o);}
+function fresh(d){return {date:d,parts:[],items:{},note:""};}
+function loadCur(){if(dirty||saving)return;var s=sessions[date];cur=s?JSON.parse(JSON.stringify(s)):fresh(date);if(!cur.items)cur.items={};cur.parts=norm(cur.parts);if(!cur.body)cur.body={};}
+function lastOf(id){
+  var ds=Object.keys(sessions).sort().reverse();
+  for(var i=0;i<ds.length;i++){
+    if(ds[i]>=date)continue;
+    var it=sessions[ds[i]].items&&sessions[ds[i]].items[id];
+    if(it&&it.done&&(it.w||it.r||it.s))return {w:it.w||"",r:it.r||"",s:it.s||"",sets:it.sets||null,date:ds[i]};
+  }
+  return null;
+}
+function menuOf(d,id){var p=planFor(d);if(!p||!p.menu)return null;for(var i=0;i<p.menu.length;i++){var mi=p.menu[i].id;if(mi===id||(mi==="curlfull"&&id==="curl"))return p.menu[i];}return null;}
+function baseOf(ex){var m=menuOf(date,ex.id);if(m)return {w:m.w||"",r:m.r||"",s:m.s||"",date:null,target:true,note:m.note||"",tier:m.tier||"",carry:m.carry||""};var l=lastOf(ex.id);return l||{w:ex.w,r:ex.r,s:ex.s,date:null};}
+function weekStart(d){var t=new Date(d+"T00:00:00Z"),w=(t.getUTCDay()+6)%7;return addDays(d,-w);}
+function weekHasBody(d){var a=weekStart(d),b=addDays(a,6);for(var k in sessions){if(k>=a&&k<=b&&sessions[k].body&&sessions[k].body.weight)return k;}return null;}
+function fmtVal(ex,v){
+  if(ex.kind==="free")return v.w||"";
+  if(v.sets&&v.sets.length){var fs=fmtSets(v.sets);if(fs)return fs;}
+  var a=[];if(v.w)a.push(v.w+"kg");if(v.r)a.push(v.w?"×"+v.r:v.r+"回");if(v.s)a.push(v.w||v.r?"×"+v.s:v.s+"セット");return a.join(""); /* 重さが空なら「10回×3」 */
+}
+function doneCount(s){var n=0;if(s&&s.items)for(var k in s.items)if(s.items[k]&&s.items[k].done)n++;return n;}
+/* ジムに行った日：アプリで✅がある日、またはカレンダーから取り込んだ日 */
+function imported(s){return !!s&&(s.src==="calendar"||s.src==="report");}
+function went(s){return !!s&&(doneCount(s)>0||(imported(s)&&s.parts&&s.parts.length>0));}
+function firstMonth(c){var ks=Object.keys(sessions).sort();return ks.length&&ks[0].slice(0,7)<c?ks[0].slice(0,7):c;}
+function wentDates(){return Object.keys(sessions).filter(function(d){return went(sessions[d]);}).sort();}
+
+function touch(){
+  dirty=true;failed=false;setStatus("保存中…");
+  clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);
+}
+function flush(){
+  if(!db||!dirty||failed)return Promise.resolve();
+  if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(flush,300);return Promise.resolve();}
+  saving=true;dirty=false;
+  var snap=JSON.parse(JSON.stringify(cur));snap.updated=Date.now();
+  if(imported(snap)&&doneCount(snap)>0)snap.src="app";
+  return db.doc("sessions/"+snap.date).set(snap).then(function(){
+    var t=new Date(Date.now()+9*3600e3).toISOString().slice(11,16);
+    setStatus("保存済み "+t);
+  }).catch(function(e){
+    dirty=true;failed=true;
+    var c=e&&e.code;
+    setStatus(c==="invalid_argument"?"この画面では書き込めません（権限）":"保存できません（"+(c||"error")+"）。入力を変えるともう一度試します",true);
+  }).then(function(){saving=false;if(dirty&&!failed){clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);}});
+}
+
+function render(){
+  var p=dparts(date),pl=planFor(date);
+  document.getElementById("dlabel").firstChild.nodeValue=p.m+"/"+p.d+"("+p.w+")";
+  document.getElementById("dplan").textContent=pl?pl.title+(date===jstToday()?"　今日":""):(date===jstToday()?"今日":"予定なし");
+  document.getElementById("gotoday").hidden=(date===jstToday());
+  ["today","month","hist"].forEach(function(k){document.getElementById("t-"+k).setAttribute("aria-selected",String(tab===k));});
+  if(tab==="today")renderToday();else if(tab==="month")renderMonth();else renderHist();
+}
+
+function renderToday(){
+  if(!cur)loadCur();
+  var pl=planFor(date),plannedParts=planParts(pl),h="";
+  if(pl&&pl.off)h+='<p class="hint">この日はジムなしの日（ほかの予定あり）です。やった場合は部位を選んで記録できます。</p>';
+  if(imported(cur))h+='<p class="hint">この日は'+"ほかの記録から取り込んだものです（重さは暫定）。"+'直すとアプリの記録に置き換わります。</p>';
+  if(isLocal&&!Object.keys(sessions).length&&!plan)h+='<div class="card"><p class="hint" style="margin:0 0 8px">このブラウザにはまだ記録がありません。お試し用に、作り物の記録と予定を入れられます。</p><button class="addset" data-demo="1">サンプルデータを入れる</button></div>';
+  h+=menuHtml(pl)+bodyHtml();
+  h+='<div class="chips" role="group" aria-label="今日やった部位">';
+  ORDER.forEach(function(k){
+    var on=cur.parts.indexOf(k)>=0,pln=plannedParts.indexOf(k)>=0;
+    h+='<button class="chip'+(pln?" planned":"")+'" data-part="'+k+'" aria-pressed="'+on+'">'+esc(PARTS[k].name)+'</button>';
+  });
+  h+='</div><p class="hint">部位を選ぶと、その部位の種目一覧に切り替わります（今日のメニューは隠れます）。全部外すとメニューに戻ります。</p>';
+  var top=topList(cur.parts.length?null:pl),topIds={};top.forEach(function(e){topIds[e.id]=1;});
+  if(cur.parts.length||top.length)h+='<div class="only"><button class="chip" data-only="1" aria-pressed="'+onlyDone+'">✅した種目だけ表示</button></div>';
+  if(!cur.parts.length&&!top.length)h+='<p class="empty">今日やった部位を選んでください。</p>';
+  if(top.length){
+    var tdn=top.filter(function(e){var it=cur.items[e.id];return it&&it.done;});
+    var isMenu=!cur.parts.length&&!!(pl&&!pl.off&&pl.menu&&pl.menu.length);
+    h+='<section class="part"><div class="part-h"><h2>'+(isMenu?"今日のメニュー":(cur.parts.length?"ほかの部位で✅した種目":"✅した種目"))+'</h2><span class="cnt">✓ '+tdn.length+'種目</span>'+'</div>';
+    var tl=onlyDone?tdn:tdn.concat(top.filter(function(e){return tdn.indexOf(e)<0;}));
+    if(tl.length)tl.forEach(function(ex){h+=exHtml(ex);});else h+='<p class="hint">まだ✅した種目はありません。</p>';
+    h+='</section>';
+    
+  }
+  cur.parts.forEach(function(pk){
+    var all=exIn(cur.parts,pk).filter(function(e){return !topIds[e.id];}),dn=0,st=subTab[pk]||"m";
+    if(!all.length)return;
+    if(onlyDone&&!all.some(function(e){var it=cur.items[e.id];return it&&it.done;}))return;
+    all.forEach(function(ex){var it=cur.items[ex.id];if(it&&it.done)dn++;});
+    var nm=all.filter(function(e){return e.t!=="f";}),nf=all.filter(function(e){return e.t==="f";});
+    var hasMenu=all.some(function(ex){return !!menuOf(date,ex.id);});
+    h+='<section class="part"><div class="part-h"><h2>'+esc(PARTS[pk].name)+'</h2><span class="cnt">✓ '+dn+'種目</span>'+'</div>';
+    if(onlyDone){
+      var dl=all.filter(function(e){var it=cur.items[e.id];return it&&it.done;});
+      if(dl.length)dl.forEach(function(ex){h+=exHtml(ex);});else h+='<p class="hint">まだ✅した種目はありません。</p>';
+      h+='</section>';return;
+    }
+    if(nm.length&&nf.length){
+      var cm=nm.filter(function(e){var it=cur.items[e.id];return it&&it.done;}).length,cf=dn-cm;
+      h+='<div class="seg" role="tablist"><button role="tab" data-sub="'+pk+':m" aria-selected="'+(st==="m")+'">ジムの機械'+(cm?' ✓'+cm:'')+'</button><button role="tab" data-sub="'+pk+':f" aria-selected="'+(st==="f")+'">ダンベル・自重など'+(cf?' ✓'+cf:'')+'</button></div>';
+    }else st=nm.length?"m":"f";
+    var list=(st==="f"?nf:nm).slice();
+    /* メニューにある種目を上に */
+    var rk=function(e){var it=cur.items[e.id];return (it&&it.done)?0:(menuOf(date,e.id)?1:2);};
+    list=list.map(function(e,i){return [e,i];}).sort(function(a,b){return rk(a[0])-rk(b[0])||a[1]-b[1];}).map(function(x){return x[0];});
+    list.forEach(function(ex){h+=exHtml(ex);});
+    h+='</section>';
+  });
+  h+='<div class="note"><label for="note">ひとこと（調子・違和感など）</label><textarea id="note" placeholder="例：最後のセットは8回で終了">'+esc(cur.note||"")+'</textarea></div>';
+  if(pl&&!pl.off&&pl.menu&&pl.menu.length)h+='<div class="allbtm"><button class="addset" data-all="__menu">メニュー全部✅にする</button><p class="hint">予定メニューの種目をまとめて✅にします。</p></div>';
+  $main.innerHTML=h;
+}
+/* 部位を選ばなくても必ず出す種目：その日のメニュー（順番どおり）＋すでに✅した種目 */
+function topList(pl){
+  var o=[],seen={};
+  if(pl&&!pl.off)(pl.menu||[]).forEach(function(m){var id=m.id==="curlfull"?"curl":m.id,ex=findEx(id);if(ex&&!seen[id]){seen[id]=1;o.push(ex);}});
+  if(o.length){
+    ORDER.forEach(function(pk){(EX[pk]||[]).forEach(function(ex){var it=cur.items[ex.id];if(it&&it.done&&!seen[ex.id]&&cur.parts.indexOf(pk)<0){seen[ex.id]=1;o.push(ex);}});});
+  }else{
+    ORDER.forEach(function(pk){if(cur.parts.indexOf(pk)>=0)return;(EX[pk]||[]).forEach(function(ex){var it=cur.items[ex.id];if(it&&it.done&&!seen[ex.id]){seen[ex.id]=1;o.push(ex);}});});
+  }
+  return o;
+}
+function menuHtml(pl){
+  var h="";
+  var pp=planParts(pl);
+  if(pp.length){
+    var rows={must:"",opt:"",other:""};
+    pp.forEach(function(pk){exIn(pp,pk).forEach(function(ex){
+      var m=menuOf(date,ex.id);
+      if(pl.menu&&pl.menu.length&&!m)return;
+      var v=m||{w:ex.w,r:ex.r,s:ex.s},k=m&&m.tier==="must"?"must":(m&&m.tier==="opt"?"opt":"other");
+      rows[k]+='<li><span>'+esc(ex.name)+(m&&m.carry?' <small style="color:var(--accent)">繰越 '+esc(m.carry)+'から</small>':'')+(m&&m.note?'<br><small style="color:var(--mute)">'+esc(m.note)+'</small>':'')+'</span><span>'+esc(fmtVal(ex,v)||"—")+'</span></li>';
+    });});
+    h+='<div class="card mn"><h3>この日のメニュー'+(pl.time?'（'+esc(pl.time)+'）':'')+'</h3>';
+    if(rows.must)h+='<div class="lbl" style="font-size:12px;color:var(--accent);font-weight:700;margin:4px 0">必須（ここまでできれば合格）</div><ul>'+rows.must+'</ul>';
+    if(rows.opt)h+='<div class="lbl" style="font-size:12px;color:var(--mute);font-weight:700;margin:10px 0 4px">できれば（無理なら次回に繰り越し）</div><ul>'+rows.opt+'</ul>';
+    if(rows.other)h+='<ul>'+rows.other+'</ul>';
+    h+=(pl.reason?'<p class="why">'+esc(pl.reason)+'</p>':'')+'</div>';
+  }else if(pl&&pl.reason)h+='<p class="hint">'+esc(pl.reason)+'</p>';
+  if(plan&&plan.carry&&plan.carry.length){
+    h+='<div class="card mn"><h3>持ち越し中</h3><ul>';
+    plan.carry.forEach(function(c){h+='<li><span>'+esc(c.label)+'</span><span>'+esc(c.from?md(c.from)+"から":"")+'</span></li>';});
+    h+='</ul><p class="why">できなかった分は消えずにここに残り、次のジム日のメニューに入ります。</p></div>';
+  }
+  return h;
+}
+function bodyHtml(){
+  var b=cur.body||{},wk=weekHasBody(date),need=!wk&&date<=jstToday();
+  var open=(need||b.weight||b.fat||b.muscle)?" open":"";
+  var tag=b.weight?'<span class="badge ok">記録済み</span>':(need?'<span class="badge now">今週まだ</span>':(wk?'<span class="badge">今週は'+md(wk)+'に記録</span>':''));
+  var h='<details class="card bodycard"'+open+'><summary><span style="flex:1">体組成（InBody）</span>'+tag+'</summary>';
+  if(need&&!b.weight)h+='<p class="hint">週の最初にジムへ来た日に測って入れてください。食事と飲酒の状況も一緒に。</p>';
+  h+='<div class="bd"><label class="fld"><span>体重 kg</span><input type="text" inputmode="decimal" data-b="weight" value="'+esc(b.weight||"")+'"></label>'
+   +'<label class="fld"><span>体脂肪率 %</span><input type="text" inputmode="decimal" data-b="fat" value="'+esc(b.fat||"")+'"></label>'
+   +'<label class="fld"><span>筋肉量 kg</span><input type="text" inputmode="decimal" data-b="muscle" value="'+esc(b.muscle||"")+'"></label></div>';
+  h+='<div class="lbl">食事</div><div class="chips">'
+   +'<button class="chip" data-meal="before" aria-pressed="'+(b.meal==="before")+'">食前</button>'
+   +'<button class="chip" data-meal="after" aria-pressed="'+(b.meal==="after")+'">食後</button></div>'
+   +'<label class="fld hrs"><span>最後の食事から何時間</span><input type="text" inputmode="decimal" data-b="mealHours" value="'+esc(b.mealHours||"")+'" placeholder="例 2"></label>';
+  h+='<div class="lbl">飲酒（前日〜今日）</div><div class="chips">'
+   +'<button class="chip" data-alc="yes" aria-pressed="'+(b.alcohol==="yes")+'">飲んだ</button>'
+   +'<button class="chip" data-alc="no" aria-pressed="'+(b.alcohol==="no")+'">飲んでない</button></div>';
+  return h+'</details>';
+}
+/* セットごとの記録：item.sets=[{w,r}]。w/r/s は古い形との互換と同期用の要約として一緒に保存する */
+function setsFrom(v){
+  if(v&&v.sets&&v.sets.length)return v.sets.map(function(x){return {w:x.w||"",r:x.r||""};});
+  var n=parseInt(v&&v.s,10);if(!(n>0))n=1;if(n>10)n=10;
+  var o=[];for(var i=0;i<n;i++)o.push({w:(v&&v.w)||"",r:(v&&v.r)||""});return o;
+}
+function summarize(it){
+  var ss=it.sets||[];if(!ss.length)return;
+  var ws=[],rs=[];ss.forEach(function(x){if(ws.indexOf(x.w)<0)ws.push(x.w);if(rs.indexOf(x.r)<0)rs.push(x.r);});
+  it.s=String(ss.length);it.w=ws.join("/");it.r=rs.join("/");
+}
+function fmtSets(ss){
+  var o=[],i=0;
+  while(i<ss.length){
+    var j=i;while(j+1<ss.length&&ss[j+1].w===ss[i].w&&ss[j+1].r===ss[i].r)j++;
+    var t=(ss[i].w?ss[i].w+"kg":"")+(ss[i].r?"×"+ss[i].r:"");
+    if(t){if(j>i)t+="×"+(j-i+1)+"セット";o.push(t);}
+    i=j+1;
+  }
+  return o.join("、");
+}
+function ensureSets(ex){
+  var it=cur.items[ex.id]||(cur.items[ex.id]={});
+  if(ex.kind==="free")return it;
+  if(!it.sets||!it.sets.length)it.sets=setsFrom((it.w||it.r||it.s)?it:baseOf(ex));
+  return it;
+}
+function exHtml(ex){
+  var it=cur.items[ex.id]||{},b=baseOf(ex),done=!!it.done,open=!!openEx[ex.id];
+  var sub=ex.note?esc(ex.note):"";
+  var lv=fmtVal(ex,b);
+  if(lv){
+    if(b.target){sub+=(sub?"　":"")+"目標 "+esc(lv);var lo=lastOf(ex.id);if(lo)sub+="　前回 "+esc(fmtVal(ex,lo))+"（"+md(lo.date)+"）";if(b.tier)sub="<b style='color:var(--accent)'>"+(b.tier==="must"?"必須":"できれば")+"</b>　"+sub;if(b.carry)sub+="　<b>繰越 "+esc(b.carry)+"から</b>";if(b.note)sub+="　"+esc(b.note);}
+    else sub+=(sub?"　":"")+(b.date?"前回 "+esc(lv)+"（"+md(b.date)+"）":"目安 "+esc(lv));
+  }
+  var mine=done?fmtVal(ex,it):"";
+  var h='<div class="ex'+(done?" done":"")+(open?" open":"")+'" data-ex="'+ex.id+'"><div class="ex-top"><button class="chk" data-chk="'+ex.id+'" aria-pressed="'+done+'" aria-label="'+esc(ex.name)+'を実施">✓</button>'
+    +'<div class="nm"><button class="nmb" data-open="'+ex.id+'" aria-expanded="'+open+'"><b>'+esc(ex.name)+'</b>'
+    +(done?'<small class="mine">'+esc(mine||"✓")+'</small>':'')
+    +((!done||open)&&sub?'<small>'+sub+'</small>':'')+'</button>'
+    +((!done||open)?linksOf(ex):'')+'</div>'
+    +'<button class="tg" data-open="'+ex.id+'" aria-label="'+(open?"閉じる":"入力を開く")+'">'+(open?"閉じる":(done?"直す":"入力"))+'</button></div>';
+  if(open){
+    if(ex.kind==="free"){
+      h+='<div class="ex-in one"><label class="fld"><span>内容（分・回数など）</span><input type="text" data-f="w" value="'+esc(it.w||"")+'" placeholder="'+esc(b.w||"")+'"></label></div>';
+    }else{
+      var ss=it.sets||[];
+      h+='<div class="sets"><div class="sethd"><span></span><span>重さ kg</span><span></span><span>回数</span><span></span></div>';
+      ss.forEach(function(x,i){
+        h+='<div class="setrow" data-set="'+i+'"><span class="si">'+(i+1)+'</span>'
+          +'<span class="stp"><button data-step="w:-1" aria-label="重さを減らす">−</button><input type="text" inputmode="decimal" data-sf="w" value="'+esc(x.w||"")+'" aria-label="'+(i+1)+'セット目の重さ"><button data-step="w:1" aria-label="重さを増やす">＋</button></span>'
+          +'<span class="x">×</span>'
+          +'<span class="stp"><button data-step="r:-1" aria-label="回数を減らす">−</button><input type="text" inputmode="numeric" data-sf="r" value="'+esc(x.r||"")+'" aria-label="'+(i+1)+'セット目の回数"><button data-step="r:1" aria-label="回数を増やす">＋</button></span>'
+          +'<button class="del" data-delset="1" aria-label="'+(i+1)+'セット目を消す">✕</button></div>';
+      });
+      h+='<button class="addset" data-addset="1">＋ セットを追加</button></div>';
+    }
+  }
+  return h+'</div>';
+}
+
+function renderMonth(){
+  var today=jstToday(),curM=today.slice(0,7),minM=firstMonth(curM),maxM=curM;
+  if(plan&&plan.days)plan.days.forEach(function(x){if(x.date>=today&&x.date.slice(0,7)>maxM)maxM=x.date.slice(0,7);});
+  if(mon>maxM)mon=maxM;if(mon<minM)mon=minM;
+  var y=+mon.slice(0,4),m=+mon.slice(5,7);
+  var first=new Date(Date.UTC(y,m-1,1)),nd=new Date(Date.UTC(y,m,0)).getUTCDate(),lead=first.getUTCDay();
+  var ds=wentDates().filter(function(d){return d.slice(0,7)===mon;});
+  var cnt={},last={};
+  GROUPS.forEach(function(g){cnt[g[0]]=0;});
+  ds.forEach(function(d){
+    var seen={};
+    sessParts(sessions[d]).forEach(function(k){var g=PARTS[k]&&PARTS[k].g;if(g&&!seen[g]){seen[g]=1;cnt[g]++;last[g]=d;}});
+  });
+  var calN=ds.filter(function(d){return imported(sessions[d]);}).length;
+  var h='<div class="mbar"><button class="nav" data-mon="-1" aria-label="前の月"'+(mon<=minM?" disabled":"")+'>‹</button><h2>'+y+'年'+m+'月</h2><button class="nav" data-mon="1" aria-label="次の月"'+(mon>=maxM?" disabled":"")+'>›</button></div>';
+  var weeks=(mon===curM?Math.max(1,(+today.slice(8,10))/7):nd/7);
+  h+='<div class="stat"><div><b>'+ds.length+'</b><span>行った日</span></div><div><b>'+(ds.length/weeks).toFixed(1)+'</b><span>週あたり（目安 3〜5）</span></div></div>';
+  h+='<div class="cal" role="grid" aria-label="'+m+'月のカレンダー"><div class="cal-h">';
+  WD.forEach(function(w){h+='<span>'+w+'</span>';});
+  h+='</div><div class="cal-g">';
+  for(var i=0;i<lead;i++)h+='<span class="cell blank"></span>';
+  for(var d=1;d<=nd;d++){
+    var key=mon+"-"+(d<10?"0":"")+d,s=sessions[key],w=went(s),tags="",pl=planFor(key),pn="";
+    if(w){
+      var seen={};
+      sessParts(s).forEach(function(k){var P=PARTS[k];if(!P)return;var lab=P.short;if(seen[lab])return;seen[lab]=1;tags+='<span class="tag t-'+P.g+'">'+esc(lab)+'</span>';});
+    }
+    if(!w&&pl&&key>=today){
+      if(pl.off){tags+='<span class="tag plan">休</span>';pn="（ジムなし）";}
+      else{var seen2={};planParts(pl).forEach(function(k){var P=PARTS[k];if(!P||seen2[P.short])return;seen2[P.short]=1;tags+='<span class="tag plan t-'+P.g+'">'+esc(P.short)+'</span>';});pn="（予定："+esc(pl.title)+"）";}
+    }
+    var cls="cell"+(w?" went":"")+(key===today?" today":"");
+    h+='<button class="'+cls+'" data-go="'+key+'" aria-label="'+m+'月'+d+'日'+(w?"（ジム）":pn)+'"><span class="n">'+d+'</span>'+tags+'</button>';
+  }
+  h+='</div></div>';
+  var mx=1;GROUPS.forEach(function(g){if(cnt[g[0]]>mx)mx=cnt[g[0]];});
+  h+='<div class="card tally"><h3>部位ごとの回数</h3>';
+  GROUPS.forEach(function(g){
+    var c=cnt[g[0]];
+    h+='<div class="tl"><span>'+g[1]+'</span><span class="bar"><i class="t-'+g[0]+'" style="width:'+(c?Math.max(8,c/mx*100):0)+'%"></i></span><b>'+c+'回</b>'
+      +'<span class="last">'+(last[g[0]]?"最後 "+md(last[g[0]])+"（"+dparts(last[g[0]]).w+"）":"この月はなし")+'</span></div>';
+  });
+  h+='</div>';
+  h+='<p class="hint">日付をタップするとその日の記録が開きます。点線の枠は予定、「休」はジムなしの日です。'+(calN?'<br>'+calN+'日分は取り込んだ記録（重さは暫定）です。':'')+'</p>';
+  $main.innerHTML=h;
+}
+
+function renderHist(){
+  var ds=wentDates().reverse();
+  var today=jstToday(),from=addDays(today,-29),n30=ds.filter(function(d){return d>=from;}).length;
+  var wk=addDays(today,-6),n7=ds.filter(function(d){return d>=wk;}).length;
+  var h='<div class="stat"><div><b>'+n7+'</b><span>直近7日の回数</span></div><div><b>'+n30+'</b><span>直近30日の回数</span></div></div>';
+  if(!ds.length){$main.innerHTML=h+'<p class="empty">まだ記録がありません。「記録」タブで種目の✓を押すとここに並びます。</p>'+(isLocal?localTools():'');return;}
+  ds.slice(0,40).forEach(function(d){
+    var s=sessions[d],names=sessParts(s).map(function(k){return PARTS[k].name;}).join("＋"),tot=0,li="";
+    var shown={};
+    ORDER.forEach(function(pk){(EX[pk]||[]).forEach(function(ex){
+      if(shown[ex.id])return;
+      var it=s.items&&(s.items[ex.id]||(ex.id==="curl"&&s.items.curlfull));
+      if(it&&it.done){shown[ex.id]=1;tot++;li+='<li class="d">'+esc(ex.name)+'　'+esc(fmtVal(ex,it)||"✓")+'</li>';}
+      else if(menuOf(d,ex.id)){shown[ex.id]=1;tot++;li+='<li>'+esc(ex.name)+'　未実施（メニューにあった）</li>';}
+    });});
+    var p=dparts(d),badge=imported(s)?'<span class="src">'+"取り込み"+'</span>':'<span class="badge ok">'+doneCount(s)+'/'+tot+'</span>';
+    h+='<details class="card"><summary><span class="dt" style="font-family:var(--f-head);font-weight:700;font-size:22px;min-width:72px">'+p.m+'/'+p.d+'</span><span class="tt" style="flex:1;min-width:0">'+esc(names||"部位なし")+'</span>'+badge+'</summary><ul>'+(li||'<li>種目の記録なし</li>')+(s.note?'<li class="d">メモ：'+esc(s.note)+'</li>':'')+(s.body&&s.body.weight?'<li class="d">体組成 '+esc(s.body.weight)+'kg／'+esc(s.body.fat||"?")+'%／筋肉'+esc(s.body.muscle||"?")+'kg'+(s.body.meal?'（'+(s.body.meal==="after"?"食後":"食前")+(s.body.mealHours?esc(s.body.mealHours)+'h':'')+(s.body.alcohol==="yes"?'・飲酒あり':'')+'）':'')+'</li>':'')+'</ul></details>';
+  });
+  if(isLocal)h+=localTools();
+  $main.innerHTML=h;
+}
+
+function changeDate(d){
+  clearTimeout(saveTimer);
+  var go=function(){date=d;dirty=false;failed=false;cur=null;render();setStatus("");};
+  if(dirty&&!failed)flush().then(go);else go();
+}
+function setTab(t){tab=t;render();}
+
+document.addEventListener("click",function(e){
+  var el=e.target.closest("button");if(!el||el.disabled)return;
+  if(el.dataset.tab){setTab(el.dataset.tab);return;}
+  if(el.dataset.sub){var sp=el.dataset.sub.split(":");subTab[sp[0]]=sp[1];render();return;}
+  if(el.dataset.mon){mon=addMonths(mon,+el.dataset.mon);render();return;}
+  if(el.id==="prev"){changeDate(addDays(date,-1));return;}
+  if(el.id==="next"){changeDate(addDays(date,1));return;}
+  if(el.id==="gotoday"){changeDate(jstToday());return;}
+  if(el.dataset.go){tab="today";changeDate(el.dataset.go);return;}
+  if(el.dataset.demo){seedDemo();return;}
+  if(el.dataset.export){exportJson();return;}
+  if(el.dataset.import){importPlan();return;}
+  if(!cur)return;
+  if(el.dataset.meal||el.dataset.alc){
+    if(!cur.body)cur.body={};
+    if(el.dataset.meal)cur.body.meal=(cur.body.meal===el.dataset.meal?"":el.dataset.meal);
+    else cur.body.alcohol=(cur.body.alcohol===el.dataset.alc?"":el.dataset.alc);
+    touch();render();return;
+  }
+  if(el.dataset.part){
+    var k=el.dataset.part,i=cur.parts.indexOf(k);
+    if(i>=0)cur.parts.splice(i,1);else cur.parts.push(k);
+    cur.parts.sort(function(a,b){return ORDER.indexOf(a)-ORDER.indexOf(b);});
+    touch();render();return;
+  }
+  if(el.dataset.only){onlyDone=!onlyDone;render();return;}
+  if(el.dataset.plan){onlyDone=false;render();return;}
+  if(el.dataset.open){
+    var oid=el.dataset.open;openEx[oid]=!openEx[oid];
+    if(openEx[oid])ensureSets(findEx(oid));
+    render();return;
+  }
+  if(el.dataset.step||el.dataset.delset||el.dataset.addset){
+    var rw=el.closest("[data-ex]");if(!rw)return;
+    var xe=findEx(rw.dataset.ex),xi=ensureSets(xe),sr=el.closest("[data-set]"),si=sr?+sr.dataset.set:-1;
+    if(el.dataset.addset){var lastS=xi.sets[xi.sets.length-1]||{w:"",r:""};xi.sets.push({w:lastS.w,r:lastS.r});xi.done=true;}
+    else if(el.dataset.delset){xi.sets.splice(si,1);if(!xi.sets.length){xi.done=false;xi.w="";xi.r="";xi.s="";delete xi.sets;openEx[xe.id]=false;}}
+    else{
+      var sp2=el.dataset.step.split(":"),f2=sp2[0],dir=+sp2[1],v0=parseFloat(xi.sets[si][f2]);if(isNaN(v0))v0=0;
+      var stp=f2==="r"?1:(v0<10||(v0===10&&dir<0)?1:2.5),nv=Math.max(0,v0+dir*stp);
+      xi.sets[si][f2]=String(Math.round(nv*100)/100);xi.done=true;
+    }
+    if(xi.sets)summarize(xi);
+    touch();render();return;
+  }
+  if(el.dataset.chk){toggle(el.dataset.chk);touch();render();return;}
+  if(el.dataset.all){
+    if(el.dataset.all==="__menu")topList(planFor(date)).forEach(function(ex){if(menuOf(date,ex.id))setDone(ex,true);});
+    else exIn(cur.parts,el.dataset.all).forEach(function(ex){if(menuOf(date,ex.id))setDone(ex,true);});
+    touch();render();return;
+  }
+});
+function findEx(id){for(var k in EX)for(var i=0;i<EX[k].length;i++)if(EX[k][i].id===id)return EX[k][i];return null;}
+function setDone(ex,on){
+  var it=cur.items[ex.id]||(cur.items[ex.id]={});
+  if(on){
+    if(ex.kind==="free"){var b=baseOf(ex);if(!it.w&&b.w)it.w=b.w;}
+    else{ensureSets(ex);it=cur.items[ex.id];summarize(it);}
+  }
+  it.done=on;
+}
+function toggle(id){var ex=findEx(id),it=cur.items[id];setDone(ex,!(it&&it.done));}
+document.addEventListener("input",function(e){
+  var t=e.target;if(!cur)return;
+  if(t.id==="note"){cur.note=t.value;touch();return;}
+  if(t.dataset&&t.dataset.b){if(!cur.body)cur.body={};cur.body[t.dataset.b]=t.value;touch();return;}
+  if(t.dataset&&t.dataset.sf){
+    var r0=t.closest("[data-ex]"),s0=t.closest("[data-set]");if(!r0||!s0)return;
+    var i0=ensureSets(findEx(r0.dataset.ex));
+    if(!i0.sets[+s0.dataset.set])return;
+    i0.sets[+s0.dataset.set][t.dataset.sf]=t.value;i0.done=true;summarize(i0);
+    r0.classList.add("done");var c0=r0.querySelector(".chk");if(c0)c0.setAttribute("aria-pressed","true");
+    touch();return;
+  }
+  var f=t.dataset&&t.dataset.f;if(!f)return;
+  var row=t.closest("[data-ex]");if(!row)return;
+  var id=row.dataset.ex,it=cur.items[id]||(cur.items[id]={});
+  it[f]=t.value;
+  if(!it.done&&t.value){it.done=true;row.classList.add("done");var c=row.querySelector(".chk");if(c)c.setAttribute("aria-pressed","true");}
+  touch();
+});
+document.addEventListener("focusin",function(e){
+  var t=e.target;if(!t||!t.matches||!t.matches("input,textarea"))return;
+  document.body.classList.add("kb");
+  var row=t.closest(".setrow,.ex,.bodycard,.note")||t;
+  setTimeout(function(){try{row.scrollIntoView({block:"start",behavior:"smooth"});}catch(_){}},300);
+  if(t.select&&t.dataset&&t.dataset.sf){try{t.select();}catch(_){}}
+});
+document.addEventListener("focusout",function(){
+  setTimeout(function(){var a=document.activeElement;if(!a||!a.matches||!a.matches("input,textarea"))document.body.classList.remove("kb");},80);
+});
+document.addEventListener("visibilitychange",function(){if(document.hidden&&dirty&&!failed)flush();});
+
+/* ─── 保存先 ───
+   claude.ai のアーティファクトとして開いたとき＝そのデータベース（AIが定期タスクで読み書きできる）。
+   それ以外（GitHub Pages・手元のファイル）＝このブラウザの localStorage。どこにも送らない。
+   どちらも同じ形（doc / collection / onSnapshot）で使えるようにしてある。 */
+var isLocal=false,connTimer=null,LKEY="gymlog:";
+function LocalDB(){
+  var subs=[];
+  function read(path){try{var v=localStorage.getItem(LKEY+path);return v?JSON.parse(v):null;}catch(_){return null;}}
+  function ids(col){var o=[],p=LKEY+col+"/";try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(p)===0)o.push(k.slice(p.length));}}catch(_){}return o;}
+  function notify(){subs.forEach(function(f){try{f();}catch(_){}});}
+  window.addEventListener("storage",function(e){if(!e.key||e.key.indexOf(LKEY)===0)notify();});
+  this.doc=function(path){return {
+    set:function(data){
+      try{localStorage.setItem(LKEY+path,JSON.stringify(data));}catch(_){return Promise.reject({code:"storage_full"});}
+      notify(); /* claude.ai のデータベースと同じく、書いたその場で一覧に反映する */
+      return Promise.resolve();
+    },
+    onSnapshot:function(cb){var f=function(){var v=read(path);cb({exists:v!=null,data:function(){return v;}});};subs.push(f);f();}
+  };};
+  this.collection=function(col){
+    var q={field:null,desc:false,n:Infinity},api={
+      orderBy:function(f,dir){q.field=f;q.desc=(dir==="desc");return api;},
+      limit:function(n){q.n=n;return api;},
+      onSnapshot:function(cb){
+        var f=function(){
+          var docs=ids(col).map(function(id){var v=read(col+"/"+id);return {id:id,v:v,data:function(){return v;}};}).filter(function(d){return d.v!=null;});
+          if(q.field)docs.sort(function(a,b){var x=a.v[q.field],y=b.v[q.field];return (x<y?-1:x>y?1:0)*(q.desc?-1:1);});
+          cb({docs:docs.slice(0,q.n)});
+        };
+        subs.push(f);f();
+      }
+    };
+    return api;
+  };
+}
+function connect(d){
+  db=d;
+  d.doc("plan/schedule").onSnapshot(function(s){
+    plan=s.exists?s.data():null;
+    if(!dirty&&!saving)cur=null;
+    if(!(tab==="today"&&dirty))render();
+  },function(){});
+  d.collection("sessions").orderBy("date","desc").limit(120).onSnapshot(function(q){
+    clearTimeout(connTimer);
+    var m={};q.docs.forEach(function(x){m[x.id]=x.data();});
+    sessions=m;
+    if(!dirty&&!saving)cur=null;
+    if(!(tab==="today"&&(dirty||saving)))render();
+    if(!dirty)setStatus(isLocal?"このブラウザに保存しています":"");
+  },function(err){clearTimeout(connTimer);setStatus("読み込めません（"+((err&&err.code)||"error")+"）",true);});
+}
+/* ─── ブラウザ版だけの道具：お試しデータ・書き出し・予定の読み込み ─── */
+function localTools(){
+  return '<div class="card" style="margin-top:22px"><h3 style="margin:0 0 6px;font-size:13px">データ（このブラウザ）</h3>'
+    +'<p class="hint" style="margin:0 0 10px">記録はこのブラウザだけに保存され、どこにも送りません。AIにメニューを組ませるときは、記録を書き出して渡し、返ってきた予定（JSON）を読み込みます。</p>'
+    +'<button class="addset" data-export="1">記録を書き出す（JSON）</button>'
+    +'<button class="addset" data-import="1" style="margin-top:8px">予定を読み込む（JSON）</button></div>';
+}
+function exportJson(){
+  var out={exportedAt:new Date().toISOString(),sessions:sessions,plan:plan};
+  var blob=new Blob([JSON.stringify(out,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="gym-log-"+jstToday()+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  setStatus("書き出しました");
+}
+function applyPlanText(text){
+  var o;try{o=JSON.parse(text);}catch(_){setStatus("JSONとして読めません",true);return false;}
+  var p=o&&o.plan?o.plan:o;
+  if(!p||!Array.isArray(p.days)){setStatus("予定には days（日ごとの配列）が要ります",true);return false;}
+  db.doc("plan/schedule").set(p);setStatus("予定を読み込みました（"+p.days.length+"日分）");return true;
+}
+function importPlan(){
+  var inp=document.createElement("input");inp.type="file";inp.accept="application/json,.json";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){applyPlanText(String(r.result));};r.readAsText(f);};
+  inp.click();
+}
+function seedDemo(){
+  var t=jstToday(),D=function(n){return addDays(t,n);},S=function(w,r,n){var o=[];for(var i=0;i<n;i++)o.push({w:w,r:r});return o;};
+  var it=function(sets){var x={done:true,sets:sets};summarize(x);return x;};
+  var put=function(s){s.updated=Date.now();db.doc("sessions/"+s.date).set(s);};
+  put({date:D(-6),parts:["back","arms"],items:{seatedrow:it(S("30","10",3)),lat:it(S("27.5","10",3)),curl:it([{w:"20",r:"10"},{w:"20",r:"10"},{w:"17.5",r:"10"}])},note:""});
+  put({date:D(-4),parts:["chest","arms"],items:{smith:it([{w:"40",r:"10"},{w:"40",r:"9"},{w:"40",r:"8"}]),butterfly:it(S("30","10",3)),dip:it(S("40","10",3))},note:"スミスは3セット目で8回",
+       body:{weight:"65.0",fat:"19.5",muscle:"29.8",meal:"after",mealHours:"2",alcohol:"no"}});
+  put({date:D(-2),parts:["legs"],items:{legpress:it(S("90","10",3)),legext:it(S("35","10",3)),deadlift:it(S("60","8",3))},note:"デッドリフトで背中も疲れた"});
+  db.doc("plan/schedule").set({
+    carry:[{label:"腹筋（ケーブルクランチ）",from:D(-4)}],
+    days:[
+      {date:t,title:"肩＋腕",parts:["shoulder","arms","cardio"],time:"18:00〜19:15",
+       menu:[{id:"shpress",w:"25",r:"10",s:"3",tier:"must"},{id:"sidelat",w:"6",r:"10",s:"3",tier:"must"},{id:"rear",w:"20",r:"10",s:"2",tier:"opt"},
+             {id:"dip",w:"40",r:"10",s:"3",tier:"must",note:"前回40kg×10×3できたが、肩の日なので据え置き"},{id:"cablecrunch",w:"15",r:"10",s:"2",tier:"opt",carry:md(D(-4))},{id:"bike",w:"10分",tier:"opt"}],
+       reason:"2日前の脚の日にデッドリフトをやっているので、背中は今日は外した（中2日あける）。肩は前回から日が空いているので優先。"},
+      {date:D(1),title:"ジムなし（予定あり）",off:true},
+      {date:D(2),title:"背中＋腕",parts:["back","arms"],time:"18:00〜19:15",
+       menu:[{id:"seatedrow",w:"32.5",r:"10",s:"3",tier:"must",note:"前回30kgで10回×3セットできたので+2.5kg"},{id:"lat",w:"30",r:"10",s:"3",tier:"must"},{id:"rotary",w:"30",r:"10",s:"3",tier:"opt"},{id:"curl",w:"20",r:"10",s:"3",tier:"must"}],
+       reason:"脚の日から中3日あいたので背中に戻す。シーテッドローは前回全セットできたので重量を上げる。"},
+      {date:D(4),title:"胸＋腕",parts:["chest","arms"],time:"16:00〜17:15",
+       menu:[{id:"smith",w:"40",r:"10",s:"3",tier:"must",note:"前回は3セット目で8回だったので据え置き"},{id:"butterfly",w:"32.5",r:"10",s:"3",tier:"must"},{id:"dip",w:"42.5",r:"10",s:"3",tier:"must"}],
+       reason:"スミスは10回×3セットに届いていないので据え置き。"}
+    ]
+  });
+  setStatus("サンプルデータを入れました");
+}
+
+function start(){
+  render();
+  if(window.claude&&window.claude.use){
+    connTimer=setTimeout(function(){setStatus("データに接続できません。通信を確認してください",true);},10000);
+    window.claude.use("db").then(function(d){
+      if(!d){clearTimeout(connTimer);setStatus("ログインした状態で開くと保存できます",true);return;}
+      connect(d);
+    }).catch(function(){clearTimeout(connTimer);setStatus("データに接続できません",true);});
+    return;
+  }
+  isLocal=true;
+  connect(new LocalDB());
+  /* お試し用：URLに ?demo=1 を付けて開くと、記録が空ならサンプルデータを入れる */
+  if(/[?&]demo=1/.test(location.search)&&!Object.keys(sessions).length&&!plan)seedDemo();
+}
+start();
+})();
+</script>
+
+
+</body></html>

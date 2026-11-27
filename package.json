@@ -1,0 +1,6 @@
+{
+  "name": "gym-log-ai-trainer",
+  "private": true,
+  "scripts": { "test": "node test/run_tests.js" },
+  "devDependencies": { "jsdom": "24.1.3" }
+}
