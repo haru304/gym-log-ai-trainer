@@ -34,7 +34,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:20}
 .wrap{max-width:560px;margin:0 auto}
 header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);padding:10px 0 8px}
-.datebar{display:flex;align-items:center;gap:8px}
+.datebar{display:flex;align-items:center;gap:8px;margin-top:10px}
+.datebar[hidden]{display:none}
 .datebar .d{flex:1;min-width:0;font-family:var(--f-head);font-weight:700;font-size:34px;line-height:1.1;letter-spacing:.01em}
 .datebar .d small{display:block;font-family:var(--f-body);font-weight:500;font-size:12.5px;color:var(--mute);letter-spacing:0;margin-top:2px;overflow-wrap:anywhere}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -42,7 +43,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-vi
 button:disabled{opacity:.35;cursor:default}
 .nav{width:44px;height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:18px}
 .today-btn{height:44px;padding:0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:700}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px}
 .tabs button{height:40px;border-radius:10px;font-weight:700;font-size:14px;color:var(--mute)}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
@@ -162,6 +163,25 @@ details li.d{color:var(--ink)}
 .mn li{display:flex;gap:8px;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line)}
 .mn li span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .mn .why{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+/* ジム中の画面：開始・セット完了・終了・追い込み度 */
+.gym{background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:12px 14px;margin:14px 0 6px}
+.gym h3{margin:0 0 4px;font-size:14px;font-weight:700}
+.gym .meta,.meta{font-size:13px;color:var(--mute);margin:0 0 10px}
+.big{width:100%;min-height:56px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-size:18px;font-weight:700}
+.sub{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:700;margin-top:8px}
+.setdone{display:block;width:100%;min-height:52px;margin-top:10px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-size:16px;font-weight:700}
+.setdone.start{min-height:40px;background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.when{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.redo{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-size:12.5px;color:var(--mute)}
+.setdone small{display:block;font-size:12px;font-weight:500;opacity:.85}
+.score{font-family:var(--f-head);font-size:48px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.eff{font-size:13px;margin:4px 0 0;padding:0;list-style:none}
+.eff li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:4px 0}
+.eff li span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+/* 確認（ブラウザの確認ダイアログは埋め込み画面で出ないことがあるので、ページの中に出す） */
+.ask{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.ask .box{width:100%;max-width:480px;background:var(--surface);border-radius:16px;padding:16px;margin-bottom:env(safe-area-inset-bottom,0px)}
+.ask .msg{white-space:pre-line;margin:0 0 12px;font-size:14.5px;line-height:1.6}
 @media (prefers-reduced-motion:no-preference){.chk,.chip,.ex{transition:background .12s,border-color .12s}}
 </style>
 </head>
@@ -170,22 +190,25 @@ details li.d{color:var(--ink)}
 
 <div class="wrap" id="root">
   <header>
-    <div class="datebar">
-      <button class="nav" id="prev" aria-label="前の日">‹</button>
-      <div class="d" id="dlabel">–<small id="dplan"></small></div>
-      <button class="today-btn" id="gotoday">今日</button>
-      <button class="nav" id="next" aria-label="次の日">›</button>
-    </div>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-today" data-tab="today" aria-selected="true">記録</button>
       <button role="tab" id="t-month" data-tab="month" aria-selected="false">月</button>
       <button role="tab" id="t-hist" data-tab="hist" aria-selected="false">履歴</button>
     </div>
+    <!-- 日付の切り替えは「記録」のときだけ（月・履歴では使わない） -->
+    <div class="datebar" id="datebar">
+      <button class="nav" id="prev" aria-label="前の日">‹</button>
+      <div class="d" id="dlabel">–<small id="dplan"></small></div>
+      <button class="today-btn" id="gotoday">今日</button>
+      <button class="nav" id="next" aria-label="次の日">›</button>
+    </div>
   </header>
   <main id="main"><p class="empty">読み込み中…</p></main>
 </div>
 <div class="status" id="status">接続中…</div>
+<div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askmsg" hidden><div class="box"><p class="msg" id="askmsg"></p><button class="big" data-askok="1">OK</button><button class="sub" data-askno="1">やめる</button></div></div>
 
+<script src="src/effort.js"></script>
 <script>
 (function(){
 "use strict";
@@ -364,6 +387,7 @@ function firstMonth(c){var ks=Object.keys(sessions).sort();return ks.length&&ks[
 function wentDates(){return Object.keys(sessions).filter(function(d){return went(sessions[d]);}).sort();}
 
 function touch(){
+  if(cur&&cur.active)cur.lastTouch=Date.now(); /* 押し忘れたときの終わり＝最後に触った時刻 */
   dirty=true;failed=false;setStatus("保存中…");
   clearTimeout(saveTimer);saveTimer=setTimeout(flush,700);
 }
@@ -376,6 +400,7 @@ function flush(){
   return db.doc("sessions/"+snap.date).set(snap).then(function(){
     var t=new Date(Date.now()+9*3600e3).toISOString().slice(11,16);
     setStatus("保存済み "+t);
+    queuePush(snap.date);
   }).catch(function(e){
     dirty=true;failed=true;
     var c=e&&e.code;
@@ -388,13 +413,15 @@ function render(){
   document.getElementById("dlabel").firstChild.nodeValue=p.m+"/"+p.d+"("+p.w+")";
   document.getElementById("dplan").textContent=pl?pl.title+(date===jstToday()?"　今日":""):(date===jstToday()?"今日":"予定なし");
   document.getElementById("gotoday").hidden=(date===jstToday());
+  document.getElementById("datebar").hidden=(tab!=="today");
   ["today","month","hist"].forEach(function(k){document.getElementById("t-"+k).setAttribute("aria-selected",String(tab===k));});
   if(tab==="today")renderToday();else if(tab==="month")renderMonth();else renderHist();
 }
 
 function renderToday(){
   if(!cur)loadCur();
-  var pl=planFor(date),plannedParts=planParts(pl),h="";
+  checkIdle();
+  var pl=planFor(date),plannedParts=planParts(pl),h=gymHtml();
   if(pl&&pl.off)h+='<p class="hint">この日はジムなしの日（ほかの予定あり）です。やった場合は部位を選んで記録できます。</p>';
   if(imported(cur))h+='<p class="hint">この日は'+"ほかの記録から取り込んだものです（重さは暫定）。"+'直すとアプリの記録に置き換わります。</p>';
   if(isLocal&&!Object.keys(sessions).length&&!plan)h+='<div class="card"><p class="hint" style="margin:0 0 8px">このブラウザにはまだ記録がありません。お試し用に、作り物の記録と予定を入れられます。</p><button class="addset" data-demo="1">サンプルデータを入れる</button></div>';
@@ -480,9 +507,11 @@ function menuHtml(pl){
   }
   return h;
 }
+var bodyOpen=false;
+document.addEventListener("toggle",function(e){if(e.target.classList&&e.target.classList.contains("bodycard"))bodyOpen=e.target.open;},true);
 function bodyHtml(){
   var b=cur.body||{},wk=weekHasBody(date),need=!wk&&date<=jstToday();
-  var open=(need||b.weight||b.fat||b.muscle)?" open":"";
+  var open=bodyOpen?" open":""; /* 初めは閉じておく。開け閉めは覚えておく（描き直しで勝手に開かない） */
   var tag=b.weight?'<span class="badge ok">記録済み</span>':(need?'<span class="badge now">今週まだ</span>':(wk?'<span class="badge">今週は'+md(wk)+'に記録</span>':''));
   var h='<details class="card bodycard"'+open+'><summary><span style="flex:1">体組成（InBody）</span>'+tag+'</summary>';
   if(need&&!b.weight)h+='<p class="hint">週の最初にジムへ来た日に測って入れてください。食事と飲酒の状況も一緒に。</p>';
@@ -540,6 +569,11 @@ function exHtml(ex){
     +((!done||open)&&sub?'<small>'+sub+'</small>':'')+'</button>'
     +((!done||open)?linksOf(ex):'')+'</div>'
     +'<button class="tg" data-open="'+ex.id+'" aria-label="'+(open?"閉じる":"入力を開く")+'">'+(open?"閉じる":(done?"直す":"入力"))+'</button></div>';
+  if(date===jstToday()){
+    if(cur.active===ex.id)h+='<button class="setdone" data-stop="'+ex.id+'">種目終了<small>'+hm(it.t0)+'から</small></button>';
+    else if(!it.t0||!it.done)h+='<button class="setdone start" data-start="'+ex.id+'">始める</button>';
+    else if(it.t1)h+='<div class="when"><span class="meta">'+hm(it.t0)+'〜'+hm(it.t1)+(it.endedBy==="auto"?'（終了の押し忘れ）':'')+'</span><button class="redo" data-redo="'+ex.id+'">やり直す</button></div>';
+  }
   if(open){
     if(ex.kind==="free"){
       h+='<div class="ex-in one"><label class="fld"><span>内容（分・回数など）</span><input type="text" data-f="w" value="'+esc(it.w||"")+'" placeholder="'+esc(b.w||"")+'"></label></div>';
@@ -558,6 +592,298 @@ function exHtml(ex){
   }
   return h+'</div>';
 }
+
+/* ─── ジム中（開始・セット完了・終了）と追い込み度 ───
+   session.gym = {start, lastPress, end, endedBy:"button"|"idle"}（ミリ秒）
+   セット完了で item.sets に {w, r, t:押した時刻} が1つ入る。✓でまとめて入れたセットには t が無く、心拍と合わせない。
+   session.effort = セットごとの集計と、その日のまとめ（心拍の生データは保存しない） */
+var IDLE_MIN=30,HISTORY_N=10;
+var DISCLOSE="このアプリは、追い込み度を出すために、ジムの時間帯の心拍を読み込みます。心拍の生データは保存せず、種目ごとのまとめ（平均・最高・山ごとの値）だけを記録に残します。医療の判断には使えません。";
+function hm(ms){return new Date(ms+9*3600e3).toISOString().slice(11,16);}
+function isCardio(ex){return EX.cardio.some(function(c){return c.id===ex.id;});}
+function exName(id){var ex=findEx(id);return ex?ex.name:id;}
+/* 始めて終えた種目（時刻の順） */
+function blocksOf(s){
+  var o=[];
+  for(var id in (s.items||{})){var it=s.items[id];if(it&&it.done&&it.t0&&it.t1)o.push({id:id,it:it});}
+  return o.sort(function(a,b){return a.it.t0-b.it.t0;});
+}
+/* 山を探す数＝セット数。腹筋など文字で書く種目は「60秒×3」の×の後ろ、有酸素は0 */
+function setCount(ex,it){
+  if(isCardio(ex))return 0;
+  if(it.sets&&it.sets.length)return it.sets.length;
+  var m=/×\s*(\d+)/.exec(it.w||"");if(m)return +m[1];
+  return parseInt(it.s,10)||parseInt(baseOf(ex).s,10)||1;
+}
+function volOf(it){var v=0;(it.sets||[]).forEach(function(x){var w=parseFloat(x.w),r=parseInt(x.r,10);if(isFinite(w)&&isFinite(r))v+=w*r;});return v;}
+/* 押し忘れ：最後に触ってから30分で、やっている種目を「最後に触った時刻」で終える */
+function checkIdle(){
+  if(!cur||!cur.active)return false;
+  var e=Effort.autoEnd(cur.lastTouch||cur.items[cur.active].t0,Date.now(),IDLE_MIN);
+  if(e!==null){endEx(cur.active,e,"auto");touch();return true;}
+  return false;
+}
+/* 確認：OKなら fn を実行。ページの中に出す（window.confirm は使わない） */
+var askCb=null;
+function ask(msg,okLabel,fn){
+  var el=document.getElementById("ask");askCb=fn;
+  el.querySelector(".msg").textContent=msg;el.querySelector("[data-askok]").textContent=okLabel||"OK";
+  el.hidden=false;el.querySelector("[data-askok]").focus();
+}
+function askDone(yes){var f=askCb;askCb=null;document.getElementById("ask").hidden=true;if(yes&&f)f();}
+function startEx(id,ok){
+  var now=Date.now(),prevId=null;
+  if(cur.active===id)return;
+  if(cur.active){
+    if(!ok){ask("「"+exName(cur.active)+"」は終了しましたか？\n終了として記録し、「"+exName(id)+"」を始めます。","終了して次へ",function(){startEx(id,true);touch();render();});return;}
+    prevId=cur.active;endEx(cur.active,now,"next");
+  }
+  var ex=findEx(id),before=cur.items[id]?JSON.parse(JSON.stringify(cur.items[id])):null;
+  cur.undo={id:id,item:before,prev:prevId||null};  /* 「間違えて始めた」で、押す前に戻す */
+  setDone(ex,true);
+  var it=cur.items[id];it.t0=now;delete it.t1;delete it.endedBy;
+  cur.active=id;cur.lastTouch=now;openEx[id]=true;delete cur.effort;delete cur.gymEnd;series=null; /* 種目が増えるので計算は取り込み直し */
+}
+function endEx(id,t,by){var it=cur.items[id];if(it){it.t1=Math.max(t,it.t0);it.endedBy=by;}delete cur.active;delete cur.undo;openEx[id]=false;}
+/* 間違えて始めた：押す前の状態に戻す。次の種目として始めていたなら、前の種目を続きに戻す */
+function cancelEx(){
+  var u=cur.undo;if(!u||u.id!==cur.active)return;
+  if(u.item)cur.items[u.id]=u.item;else delete cur.items[u.id];
+  delete cur.active;delete cur.undo;openEx[u.id]=false;
+  if(u.prev&&cur.items[u.prev]){var p=cur.items[u.prev];delete p.t1;delete p.endedBy;cur.active=u.prev;cur.lastTouch=Date.now();}
+}
+/* 記録した種目をやり直す：時刻・重さ・回数を消して、目標から始め直す */
+function redoEx(id){
+  var msg="「"+exName(id)+"」の記録（時刻・重さ・回数）を消して、始めからやり直しますか？";
+  if(cur.active)msg+="\n「"+exName(cur.active)+"」は終了として記録します。";
+  ask(msg,"やり直す",function(){
+    var keep=cur.items[id];
+    delete cur.items[id];
+    startEx(id,true);
+    cur.undo={id:id,item:keep,prev:cur.undo&&cur.undo.prev};
+    touch();render();
+  });
+}
+function historyOf(){
+  return Object.keys(sessions).filter(function(d){return d!==date&&sessions[d].effort&&sessions[d].effort.sum;})
+    .sort().reverse().slice(0,HISTORY_N).map(function(d){return sessions[d].effort.sum;});
+}
+function fmtN(v,u){return v==null?"—":v+u;}
+function gymHtml(){
+  if(cur.active){
+    var it=cur.items[cur.active];
+    return '<div class="gym"><h3>'+esc(exName(cur.active))+'　'+hm(it.t0)+'から</h3><p class="meta">重さ・回数が目標と違ったら、下の種目の欄で直してください。次の種目の「始める」を押すと、こちらは終了として記録します。'+IDLE_MIN+'分何も触らなければ、最後に触った時刻で終わります。</p><button class="big" data-stop="'+cur.active+'">種目終了</button>'
+      +(cur.undo&&cur.undo.id===cur.active?'<button class="sub" data-cancel="'+cur.active+'">間違えて始めた（取り消す）</button>':'')
+      +(srv()?'<button class="sub" data-gymend="1">'+(date===jstToday()?'今日':md(date))+'のジム終わり（この種目も終了）</button>':'')+'</div>';
+  }
+  var bs=blocksOf(cur),has=cur.effort&&cur.effort.sum,h="";
+  if(has)h+=effortHtml()+seriesHtml();
+  if(bs.length&&srv()){
+    if(!cur.gymEnd)h+=(has?'':'<p class="meta" style="margin:0 0 8px">全部の種目が終わったら押して帰ってください。あとはサーバーが心拍を取りに行きます。</p>')
+      +'<button class="big" data-gymend="1">'+(date===jstToday()?'今日':md(date))+'のジム終わり</button>';
+    else if(!has)h+='<h3>ジム終わり '+hm(cur.gymEnd)+'</h3><p class="meta" style="margin:0">スマホのFitbitアプリを1回開いてください。心拍が届いたら自動で計算します（このページは閉じて大丈夫です）。'
+      +(outbox().indexOf(date)>=0?'<br>まだサーバーに送れていません。つながったら送ります。':(pendingSrv.indexOf(date)>=0?'<br>サーバーは心拍を待っています。':''))+'</p>';
+  }
+  if(h)return '<div class="gym">'+h+'</div>';
+  if(date===jstToday()&&!bs.length)return '<p class="hint">種目の「始める」を押してから、その種目のセットと休みを繰り返し、終わったら「種目終了」。押した時刻の間の心拍から、セットごとの山と戻りを出します。</p>';
+  return "";
+}
+function effortHtml(){
+  var e=cur.effort,h="",bs=blocksOf(cur);
+  h+='<h3>ジム '+hm(bs.length?bs[0].it.t0:e.rows[0].t0)+'〜'+hm(bs.length?bs[bs.length-1].it.t1:e.rows[e.rows.length-1].t1)+'（'+e.rows.length+'種目）</h3>';
+  {
+    var s=e.sum,hn=historyOf().length,need=Effort.CFG.minHistory-hn;
+    h+=s.score==null?'<p class="meta">追い込み度：比べる日が足りません（あと'+Math.max(1,need)+'回）。値は残しておき、そろうと点数が出ます。</p>'
+      :'<div class="score">'+s.score+'</div><p class="meta">追い込み度（0〜100。直近'+hn+'回の自分と比べて）</p>';
+    if(e.partial)h+='<p class="meta">心拍が全部は届かなかったので、届いた分で計算しています。</p>';
+    h+='<ul class="eff"><li><span>心拍と合わせた種目</span><span>'+s.matched+'/'+s.exercises+'</span></li>'
+      +'<li><span>見つかった山（セット）</span><span>'+s.peaks+'/'+s.sets+'</span></li>'
+      +'<li><span>上がり幅の平均</span><span>'+fmtN(s.riseAvg,"bpm")+'</span></li>'
+      +'<li><span>60秒で戻った割合</span><span>'+fmtN(s.recPctAvg,"%")+'</span></li>'
+      +'<li><span>山の間隔（セット＋休み）</span><span>'+fmtN(s.cycleAvg,"秒")+'</span></li>'
+      +'<li><span>量（重さ×回数）</span><span>'+s.volume+'kg</span></li></ul>';
+    (e.rows||[]).forEach(function(r){
+      var ex=findEx(r.id),it=cur.items[r.id]||{};
+      h+='<p class="meta" style="margin:10px 0 0"><b>'+esc(ex?ex.name:r.id)+'</b>　'+hm(r.t0)+'〜'+hm(r.t1)+(r.auto?'（終了の押し忘れ）':'')+'　'+esc(ex?fmtVal(ex,it):"")+'</p><ul class="eff">';
+      if(!r.ok)h+='<li><span>心拍</span><span>この時間の心拍が足りません</span></li>';
+      else{
+        h+='<li><span>この種目の点数</span><span>'+(r.score!=null?r.score+'点':'同じ種目が3回たまると出ます')+'</span></li>';
+        h+='<li><span>平均・最高</span><span>'+r.avg+'・'+r.max+'（始め '+r.base+'）</span></li>';
+        r.peaks.forEach(function(p,i){h+='<li><span>山'+(i+1)+'</span><span>'+p.bpm+'（+'+p.rise+'）'+(p.recPct!=null?'・戻り '+p.recPct+'%':'')+'</span></li>';});
+        if(r.n&&r.peaks.length<r.n)h+='<li><span>山</span><span>'+r.peaks.length+'/'+r.n+'セットぶんしか見つかりません</span></li>';
+      }
+      h+='</ul>';
+    });
+  }
+  return h;
+}
+/* 心拍の読み込み：Google Health API の dataPoints の形、または [{t, bpm}] */
+function parseHr(text){
+  var o=JSON.parse(text);
+  return hrPoints(Array.isArray(o)?o:(o.dataPoints||o.hr||[]));
+}
+function hrPoints(a){
+  return a.map(function(p){
+    if(p&&p.heartRate){var st=p.heartRate.sampleTime||{};return {t:Date.parse(st.physicalTime),bpm:+p.heartRate.beatsPerMinute};}
+    if(p&&p.t!=null)return {t:typeof p.t==="string"?Date.parse(p.t):+p.t,bpm:+p.bpm};
+    return null;
+  }).filter(function(p){return p&&isFinite(p.t)&&isFinite(p.bpm);});
+}
+function applyHr(hr){
+  var bs=blocksOf(cur);if(!bs.length||cur.active)return false;
+  var blocks=blocksFor(cur);
+  var from=blocks[0].t0-120000,to=0;
+  blocks.forEach(function(b){to=Math.max(to,Effort.searchEnd(b));});
+  hr=hr.filter(function(p){return p.t>=from&&p.t<=to+Effort.CFG.ctxSec*1000;});
+  if(!hr.some(function(p){return p.t>=blocks[0].t0&&p.t<=to;})){setStatus("ジムの時間帯の心拍がありません（まだ届いていないかもしれません）",true);return false;}
+  var rows=Effort.perExercise(hr,blocks),sum=Effort.summarize(rows,historyOf());
+  /* 残すのはまとめだけ（心拍の生データは残さない） */
+  cur.effort={rows:rows.map(function(r){return {id:r.id,t0:r.t0,t1:r.t1,auto:r.auto,n:r.n,base:r.base,avg:r.avg,max:r.max,cycleSec:r.cycleSec,ok:r.ok,
+    peaks:r.peaks.map(function(p){return {t:p.t,bpm:p.bpm,rise:p.rise,recPct:p.recPct};})};}),sum:sum,at:Date.now(),points:hr.length};
+  touch();render();setStatus("心拍"+hr.length+"点から計算しました（心拍そのものは保存していません）");
+  return true;
+}
+function importHr(){
+  var inp=document.createElement("input");inp.type="file";inp.accept="application/json,.json";
+  inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{applyHr(parseHr(String(r.result)));}catch(_){setStatus("心拍のファイルを読めません",true);}};r.readAsText(f);};
+  inp.click();
+}
+/* ─── サーバー（自分のGoogle Apps Script）とつなぐ ───
+   ・URLと合言葉は使う人が自分で作ったものを入れる（このブラウザにだけ保存。コードには入れない）。やりとりは全部POST（合言葉をURLに載せない）
+   ・記録は保存のたびにサーバーへ送る。送れなかった日は覚えておき、つながったら送り直す
+   ・追い込み度はサーバーが「ジム終わり」のあとに計算する（ページは閉じてよい）。開いたときに受け取る
+   ・心拍の推移は見るときだけ受け取り、どこにも保存しない */
+var SRV_RE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+var srvBusy=false,pulling=false,pendingSrv=[],series=null,seriesBusy=false;
+function srv(){try{var o=JSON.parse(localStorage.getItem(LKEY+"server")||"null");return o&&SRV_RE.test(o.url)&&o.key&&o.key.length>=16?o:null;}catch(_){return null;}}
+function srvCall(body){
+  var c=srv();if(!c)return Promise.reject({msg:"サーバーが未設定です"});
+  body.key=c.key;
+  return fetch(c.url,{method:"POST",body:JSON.stringify(body)})
+    .then(function(r){if(!r.ok)throw {msg:"HTTP "+r.status};return r.json();},function(){throw {msg:"通信できません"};})
+    .then(function(j){if(!j||j.error)throw {msg:j&&j.error==="key"?"合言葉が違います":((j&&j.error)||"返事が読めません")};return j;});
+}
+function outbox(){try{return JSON.parse(localStorage.getItem(LKEY+"outbox")||"[]");}catch(_){return [];}}
+function setOutbox(a){try{localStorage.setItem(LKEY+"outbox",JSON.stringify(a));}catch(_){}}
+function queuePush(d){if(!srv())return;var a=outbox();if(a.indexOf(d)<0)a.push(d);setOutbox(a);pushOutbox();}
+/* 種目の区間（サーバーが心拍を切り出すのに使う） */
+function blocksFor(s){
+  return blocksOf(s).map(function(b){var ex=findEx(b.id);return {id:b.id,t0:b.it.t0,t1:b.it.t1,auto:b.it.endedBy==="auto",n:ex?setCount(ex,b.it):1,volume:volOf(b.it)};});
+}
+/* 送信待ちの日を1日ずつ送る。送っている間に直した日は、もう一度送る */
+function pushOutbox(){
+  if(srvBusy||!srv())return;
+  var a=outbox();if(!a.length)return;
+  var d=a[0],s=sessions[d];
+  if(!s){setOutbox(a.slice(1));pushOutbox();return;}
+  var body=JSON.parse(JSON.stringify(s)),sent=s.updated;
+  delete body.effort;delete body.undo;body.blocks=blocksFor(body);
+  srvBusy=true;
+  srvCall({type:"session",session:body}).then(function(r){
+    srvBusy=false;
+    if(!sessions[d]||sessions[d].updated===sent)setOutbox(outbox().filter(function(x){return x!==d;}));
+    takeEffort(d,r.effort,r.pending);
+    pushOutbox();
+  },function(e){srvBusy=false;if(tab==="today"&&!dirty)render();setStatus("サーバーに送れません（"+e.msg+"）。つながったら送り直します",true);});
+}
+/* サーバーの結果をこのブラウザの記録に入れる（記録の更新時刻は変えない＝送り直さない） */
+function takeEffort(d,effort,pending){
+  pendingSrv=pendingSrv.filter(function(x){return x!==d;});if(pending)pendingSrv.push(d);
+  var s=sessions[d];if(!s)return;
+  if(effort&&JSON.stringify(effort)!==JSON.stringify(s.effort)){var n=JSON.parse(JSON.stringify(s));n.effort=effort;db.doc("sessions/"+d).set(n);}
+  else if(!effort&&pending&&s.effort){var m=JSON.parse(JSON.stringify(s));delete m.effort;db.doc("sessions/"+d).set(m);}
+  else if(tab==="today"&&d===date&&!dirty)render();
+}
+/* 開いたとき・画面に戻ったとき：予定と記録と結果を受け取る */
+function pullSrv(quiet){
+  if(pulling||!srv())return Promise.resolve(false);
+  pulling=true;
+  return srvCall({type:"data"}).then(function(r){
+    pulling=false;pendingSrv=r.pending||[];
+    var ob=outbox();
+    (r.sessions||[]).forEach(function(x){
+      if(!x||!/^\d{4}-\d{2}-\d{2}$/.test(x.date||""))return;
+      if(ob.indexOf(x.date)>=0)return;                                   /* こちらの方が新しい（送信待ち） */
+      if(cur&&cur.date===x.date&&(dirty||saving))return;                 /* いま書いている日 */
+      var l=sessions[x.date],y=JSON.parse(JSON.stringify(x));delete y.blocks;
+      if(!l||(x.updated||0)>(l.updated||0)){db.doc("sessions/"+x.date).set(y);return;}
+      if(x.effort&&JSON.stringify(x.effort)!==JSON.stringify(l.effort)){var n=JSON.parse(JSON.stringify(l));n.effort=x.effort;db.doc("sessions/"+x.date).set(n);}
+    });
+    if(r.plan&&Array.isArray(r.plan.days)&&JSON.stringify(r.plan)!==JSON.stringify(plan))db.doc("plan/schedule").set(r.plan);
+    if(!quiet)setStatus("サーバーと合わせました "+hm(Date.now()));
+    if(tab==="today"&&!dirty)render();
+    pushOutbox();
+    return true;
+  },function(e){pulling=false;setStatus("サーバーから受け取れません（"+e.msg+"）",true);return false;});
+}
+function saveSrv(){
+  var vu=document.getElementById("srvurl"),vk=document.getElementById("srvkey");
+  var u=(vu&&vu.value||"").trim(),k=(vk&&vk.value||"").trim(),old=srv();
+  if(!u){try{localStorage.removeItem(LKEY+"server");}catch(_){}setOutbox([]);pendingSrv=[];series=null;render();setStatus("サーバーとの接続を切りました（サーバーの記録はそのまま）");return;}
+  if(!SRV_RE.test(u)){setStatus("URLの形が違います（https://script.google.com/macros/s/…/exec）",true);return;}
+  if(!k&&old)k=old.key;
+  if(!k||k.length<16){setStatus("合言葉は16文字以上です",true);return;}
+  try{localStorage.setItem(LKEY+"server",JSON.stringify({url:u,key:k}));}catch(_){}
+  setStatus("サーバーを確かめています…");
+  pullSrv(true).then(function(ok){
+    if(!ok)return;
+    var a=outbox();Object.keys(sessions).sort().forEach(function(d){if(a.indexOf(d)<0)a.push(d);});setOutbox(a); /* このブラウザの記録を全部送る */
+    render();setStatus("サーバーにつなぎました（"+a.length+"日分を送ります）");pushOutbox();
+  });
+}
+/* ジム終わり：やっている種目も終えて、サーバーに「この日は心拍を待って計算して」と伝える */
+function gymEnd(){
+  var now=Date.now();
+  if(cur.active)endEx(cur.active,now,"button");
+  cur.gymEnd=now;delete cur.effort;series=null;
+}
+/* 心拍の推移（5秒ごと）：見るときだけ受け取る */
+function loadSeries(){
+  var d=date;seriesBusy=true;render();
+  srvCall({type:"series",date:d}).then(function(r){
+    seriesBusy=false;series=r;render();setStatus("心拍"+r.points+"点から描きました（保存していません）");
+  },function(e){seriesBusy=false;render();setStatus("推移を取れません（"+e.msg+"）",true);});
+}
+function seriesHtml(){
+  if(!srv())return "";
+  if(!series||series.date!==date)return '<button class="sub" data-series="1"'+(seriesBusy?' disabled':'')+'>'+(seriesBusy?'心拍を取りに行っています…':'心拍の推移を見る')+'</button>';
+  var h='<p class="meta" style="margin:12px 0 0">心拍の推移（5秒ごとの平均。●＝見つかった山。見るときだけ取り、保存しません）</p>';
+  (series.rows||[]).forEach(function(r){h+=chartSvg(r);});
+  return h;
+}
+function chartSvg(r){
+  var pts=r.pts||[],name=esc(exName(r.id));
+  if(pts.length<2)return '<p class="meta" style="margin:8px 0 0"><b>'+name+'</b>　この時間の心拍がありません</p>';
+  var W=320,H=120,L=30,R=6,T=8,B=18,x0=pts[0][0],x1=pts[pts.length-1][0],lo=Infinity,hi=-Infinity;
+  pts.forEach(function(p){lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);});
+  lo=Math.floor((lo-3)/10)*10;hi=Math.ceil((hi+3)/10)*10;
+  var X=function(t){return (L+(t-x0)/Math.max(1,x1-x0)*(W-L-R)).toFixed(1);},Y=function(v){return (T+(hi-v)/(hi-lo)*(H-T-B)).toFixed(1);};
+  var line=pts.map(function(p,i){return (i?"L":"M")+X(p[0])+" "+Y(p[1]);}).join("");
+  var a=Math.max(r.t0,x0),b=Math.min(r.t1,x1);
+  var band=b>a?'<rect x="'+X(a)+'" y="'+T+'" width="'+(X(b)-X(a)).toFixed(1)+'" height="'+(H-T-B)+'" fill="var(--accent)" opacity=".1"/>':'';
+  var row=((cur.effort&&cur.effort.rows)||[]).filter(function(x){return x.id===r.id;})[0];
+  var pk=row?(row.peaks||[]).filter(function(p){return p.t>=x0&&p.t<=x1;}).map(function(p){return '<circle cx="'+X(p.t)+'" cy="'+Y(p.bpm)+'" r="3.5" fill="var(--accent)"/>';}).join(""):"";
+  var tx=function(x,y,t,an){return '<text x="'+x+'" y="'+y+'" font-size="10" fill="var(--mute)"'+(an?' text-anchor="'+an+'"':'')+'>'+t+'</text>';};
+  return '<p class="meta" style="margin:8px 0 2px"><b>'+name+'</b>'+(row&&row.score!=null?'　'+row.score+'点':'')+'</p>'
+    +'<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+name+'の心拍の推移（'+lo+'〜'+hi+'）">'+band
+    +'<line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="var(--line)"/>'
+    +tx(L-4,T+8,hi,"end")+tx(L-4,H-B,lo,"end")+tx(L,H-4,hm(x0))+tx(W-R,H-4,hm(x1),"end")
+    +'<path d="'+line+'" fill="none" stroke="var(--accent)" stroke-width="1.6"/>'+pk+'</svg>';
+}
+function gymClick(el){
+  var now=Date.now();
+  if(el.dataset.start)startEx(el.dataset.start);
+  else if(el.dataset.cancel)cancelEx();
+  else if(el.dataset.redo)redoEx(el.dataset.redo);
+  else if(el.dataset.stop){if(cur.active)endEx(cur.active,now,"button");}
+  else if(el.dataset.gymend)gymEnd();
+  touch();render();
+}
+setInterval(function(){if(tab==="today"&&checkIdle())render();},60000);
+setInterval(function(){if(srv()&&document.visibilityState!=="hidden"&&pendingSrv.length)pullSrv(true);},120000); /* 計算待ちの日があれば2分おきに見る */
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")pullSrv(true);});
+window.addEventListener("online",pushOutbox);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!document.getElementById("ask").hidden)askDone(false);});
 
 function renderMonth(){
   var today=jstToday(),curM=today.slice(0,7),minM=firstMonth(curM),maxM=curM;
@@ -636,7 +962,9 @@ function changeDate(d){
 function setTab(t){tab=t;render();}
 
 document.addEventListener("click",function(e){
+  if(e.target.id==="ask"){askDone(false);return;}
   var el=e.target.closest("button");if(!el||el.disabled)return;
+  if(el.dataset.askok||el.dataset.askno){askDone(!!el.dataset.askok);return;}
   if(el.dataset.tab){setTab(el.dataset.tab);return;}
   if(el.dataset.sub){var sp=el.dataset.sub.split(":");subTab[sp[0]]=sp[1];render();return;}
   if(el.dataset.mon){mon=addMonths(mon,+el.dataset.mon);render();return;}
@@ -647,7 +975,12 @@ document.addEventListener("click",function(e){
   if(el.dataset.demo){seedDemo();return;}
   if(el.dataset.export){exportJson();return;}
   if(el.dataset.import){importPlan();return;}
+  if(el.dataset.wipe){wipeLocal();return;}
+  if(el.dataset.srv){saveSrv();return;}
   if(!cur)return;
+  if(el.dataset.start||el.dataset.stop||el.dataset.cancel||el.dataset.redo||el.dataset.gymend){gymClick(el);return;}
+  if(el.dataset.hr){importHr();return;}
+  if(el.dataset.series){loadSeries();return;}
   if(el.dataset.meal||el.dataset.alc){
     if(!cur.body)cur.body={};
     if(el.dataset.meal)cur.body.meal=(cur.body.meal===el.dataset.meal?"":el.dataset.meal);
@@ -695,6 +1028,8 @@ function setDone(ex,on){
     else{ensureSets(ex);it=cur.items[ex.id];summarize(it);}
   }
   it.done=on;
+  /* ✓を外したら、始めた・終えた時刻も消す（その種目は「始める」に戻る） */
+  if(!on){delete it.t0;delete it.t1;delete it.endedBy;if(cur.active===ex.id){delete cur.active;delete cur.undo;}delete cur.effort;}
 }
 function toggle(id){var ex=findEx(id),it=cur.items[id];setDone(ex,!(it&&it.done));}
 document.addEventListener("input",function(e){
@@ -782,9 +1117,26 @@ function connect(d){
 /* ─── ブラウザ版だけの道具：お試しデータ・書き出し・予定の読み込み ─── */
 function localTools(){
   return '<div class="card" style="margin-top:22px"><h3 style="margin:0 0 6px;font-size:13px">データ（このブラウザ）</h3>'
-    +'<p class="hint" style="margin:0 0 10px">記録はこのブラウザだけに保存され、どこにも送りません。AIにメニューを組ませるときは、記録を書き出して渡し、返ってきた予定（JSON）を読み込みます。</p>'
+    +'<p class="hint" style="margin:0 0 10px">'+(srv()?'記録はこのブラウザと、つないだサーバー（自分のGoogleドライブ）に保存します。予定もサーバーから受け取ります。':'記録はこのブラウザだけに保存され、どこにも送りません。AIにメニューを組ませるときは、記録を書き出して渡し、返ってきた予定（JSON）を読み込みます。')+'</p>'
     +'<button class="addset" data-export="1">記録を書き出す（JSON）</button>'
-    +'<button class="addset" data-import="1" style="margin-top:8px">予定を読み込む（JSON）</button></div>';
+    +'<button class="addset" data-import="1" style="margin-top:8px">予定を読み込む（JSON）</button>'
+    +'<button class="addset" data-hr="1" style="margin-top:8px">'+md(date)+'の心拍を読み込む（JSON）</button>'
+    +'<p class="hint" style="margin:6px 0 0">'+DISCLOSE+'</p>'
+    +'<h3 style="margin:16px 0 6px;font-size:13px">サーバーにつなぐ（心拍を自動で取る）</h3>'
+    +'<p class="hint" style="margin:0 0 8px">自分のGoogleアカウントに置いたApps Script（作り方はREADME）のURLと合言葉を入れます。どちらもこのブラウザにだけ保存します。つなぐと記録をそのサーバー（自分のGoogleドライブ）に送り、「ジム終わり」のあとにサーバーが心拍から追い込み度を出します。</p>'
+    +'<input id="srvurl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(srv()?srv().url:"")+'" style="width:100%;box-sizing:border-box;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:13px">'
+    +'<input id="srvkey" type="password" autocomplete="off" placeholder="'+(srv()?'合言葉（変えないなら空のまま）':'合言葉（16文字以上）')+'" style="width:100%;box-sizing:border-box;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:13px;margin-top:8px">'
+    +'<button class="addset" data-srv="1" style="margin-top:8px">'+(srv()?'保存し直す（URLを空にすると切る）':'つなぐ')+'</button>'
+    +(srv()?'<p class="hint" style="margin:6px 0 0">つながっています'+(outbox().length?'（'+outbox().length+'日分が送信待ち）':'')+'</p>':'')
+    +'<button class="addset" data-wipe="1" style="margin-top:8px">このブラウザの記録を全部消す</button></div>';
+}
+function wipeLocal(){
+  ask("このブラウザに保存した記録・予定・追い込み度・サーバーの設定を全部消します（サーバーにある記録は消えません）。元に戻せません。","全部消す",wipeNow);
+}
+function wipeNow(){
+  var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(LKEY)===0)ks.push(k);}
+  ks.forEach(function(k){localStorage.removeItem(k);});
+  sessions={};plan=null;cur=null;pendingSrv=[];series=null;render();setStatus("全部消しました");
 }
 function exportJson(){
   var out={exportedAt:new Date().toISOString(),sessions:sessions,plan:plan};
@@ -843,6 +1195,7 @@ function start(){
   }
   isLocal=true;
   connect(new LocalDB());
+  pullSrv(true); /* サーバーにつないでいれば、予定と結果を受け取り、送れていない日を送る */
   /* お試し用：URLに ?demo=1 を付けて開くと、記録が空ならサンプルデータを入れる */
   if(/[?&]demo=1/.test(location.search)&&!Object.keys(sessions).length&&!plan)seedDemo();
 }
