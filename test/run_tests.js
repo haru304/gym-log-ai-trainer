@@ -78,7 +78,7 @@ test('ブラウザ版で開くと、記録が無ければサンプルデータ�
   assert.ok(p.text().includes('記録を書き出す'), '書き出しのボタン（履歴タブ）');
 });
 
-test('サンプルデータを入れると、今日のメニュー（必須・できれば・繰越・理由）が出る', async () => {
+test('サンプルデータを入れると、今日のメニュー（必須・できれば）が出る。理由・持ち越しのカードは出さない', async () => {
   const p = open();
   await wait(20);
   p.click('[data-demo]');
@@ -86,16 +86,17 @@ test('サンプルデータを入れると、今日のメニュー（必須・�
   assert.ok(p.get('plan/schedule').days.length >= 3);
   assert.strictEqual(Object.keys(p.storage()).filter(k => k.startsWith('gymlog:sessions/')).length, 3);
   const t = p.text();
-  for (const s of ['今日のメニュー', '必須（ここまでできれば合格）', 'できれば', '繰越', '持ち越し中', 'デッドリフト']) assert.ok(t.includes(s), s);
+  for (const s of ['今日のメニュー', '必須', 'できれば']) assert.ok(t.includes(s), s);
+  for (const s of ['持ち越し中', '必須（ここまでできれば合格）', 'メニュー全部✅にする']) assert.ok(!t.includes(s), '出さない: ' + s);
   assert.ok(!p.$('[data-demo]'), 'データが入ったらボタンは消える');
 });
 
-test('✓を押すと、目標のセット数ぶん入って保存される', async () => {
+test('始める→種目終了で、目標のセット数ぶん入って保存される', async () => {
   const p = open();
   await wait(20);
   p.click('[data-demo]');
   await wait(20);
-  p.click('[data-chk="shpress"]');
+  p.click('[data-start="shpress"]'); p.click('.gym [data-stop]');
   await wait(900); // 保存は0.7秒待ってからまとめて
   const s = p.get('sessions/' + today());
   assert.strictEqual(s.items.shpress.done, true);
@@ -130,7 +131,7 @@ test('＋ボタンで重さが2.5kgずつ上がり、保存される', async () 
   const s = p.get('sessions/' + addDays(today(), 2));
   assert.strictEqual(s.items.seatedrow.sets[0].w, '35');
   assert.strictEqual(s.items.seatedrow.sets[1].w, '32.5');
-  assert.strictEqual(s.items.seatedrow.done, true);
+  assert.ok(!s.items.seatedrow.done, '入力しただけでは✓は付かない');
 });
 
 test('開き直しても記録が残り、履歴と月に出る', async () => {
@@ -138,11 +139,11 @@ test('開き直しても記録が残り、履歴と月に出る', async () => {
   await wait(20);
   a.click('[data-demo]');
   await wait(20);
-  a.click('[data-chk="shpress"]');
+  a.click('[data-start="shpress"]'); a.click('.gym [data-stop]');
   await wait(900);
   const b = open({ stored: a.storage() });
   await wait(20);
-  assert.strictEqual(b.$('[data-chk="shpress"]').getAttribute('aria-pressed'), 'true');
+  assert.ok(b.$('.ex.done[data-ex="shpress"]'), '✓が付いたまま');
   b.click('#t-hist');
   assert.ok(b.text().includes('直近7日の回数'));
   assert.strictEqual(b.d.querySelectorAll('#main details.card').length, 4, '4日分（サンプル3日＋今日）');
@@ -174,7 +175,7 @@ test('予定のJSONを読み込める（AIが作った予定を貼る想定）',
   await wait(50);
   p.click('#t-today');
   assert.strictEqual(p.get('plan/schedule').days[0].title, '脚');
-  assert.ok(p.text().includes('テストの理由'));
+  assert.ok(!p.text().includes('テストの理由'), '理由の文は出さない');
   assert.ok(p.text().includes('100kg×10×3'));
 });
 
@@ -203,7 +204,7 @@ test('claude.ai で開いたときは、そのデータベースに保存する�
   p.click('#t-hist');
   assert.ok(!p.text().includes('記録を書き出す'), '書き出しも出さない');
   p.click('#t-today');
-  p.click('[data-chk="smith"]');
+  p.click('[data-start="smith"]'); p.click('.gym [data-stop]');
   await wait(900);
   assert.strictEqual(db.store['sessions/' + today()].items.smith.done, true);
   assert.strictEqual(Object.keys(p.storage()).length, 0, 'localStorage は空のまま');
@@ -255,56 +256,67 @@ test('始める→種目終了で、種目の時刻と目標の重さ×回数が
   assert.ok(p.text().includes('医療の判断には使えません'), '読み込む前に何を読むかを書く');
 });
 
-test('種目中に次の種目を押すと「終了しましたか？」→OKで前を記録して次へ', async () => {
+test('種目中は、終わるまでその種目だけの画面になる（ほかの種目・体組成・ジム終わりは出ない）', async () => {
   const T = Date.now(), clock = { t: T };
   const p = open({ stored: gymPlan(), clock });
   await wait(20);
-  let asked = '';
-  p.setAsk(m => { asked = m; return true; });
   p.click('[data-start="seatedrow"]');
-  clock.t = T + 400e3; p.click('[data-start="lat"]');
-  assert.ok(asked.includes('シーテッドロー') && asked.includes('終了しましたか'), asked);
-  await wait(900);
-  const s = sessOf(p);
-  assert.deepStrictEqual([s.items.seatedrow.t1, s.items.seatedrow.endedBy], [T + 400e3, 'next']);
-  assert.strictEqual(s.items.lat.t0, T + 400e3);
-  assert.strictEqual(s.active, 'lat');
+  assert.ok(p.$('[data-ex="seatedrow"] .sets'), 'その種目の入力欄');
+  assert.ok(p.$('.gym [data-stop]'), '種目終了');
+  assert.ok(!p.$('[data-ex="lat"]') && !p.$('[data-start]'), 'ほかの種目は出さない');
+  assert.ok(!p.$('details.bodycard') && !p.$('[data-part]') && !p.$('[data-gymend]'), '体組成・部位・ジム終わりも出さない');
+  const ex = p.$('[data-ex="seatedrow"]'), stop = p.$('.gym [data-stop]');
+  assert.ok(ex.compareDocumentPosition(stop) & p.w.Node.DOCUMENT_POSITION_FOLLOWING, '種目終了は入力欄の下');
+  clock.t = T + 60e3; p.click('.gym [data-stop]');
+  assert.ok(p.$('[data-start="lat"]'), '終えたら一覧に戻る');
 });
 
-test('確認はページの中に出る（ブラウザの確認ダイアログは使わない）。やめる→そのまま、OK→次へ', async () => {
+test('今日の✓は手では付けられず、種目終了で付く。始める前は入力できず、入力しても✓は付かない', async () => {
   const T = Date.now(), clock = { t: T };
   const p = open({ stored: gymPlan(), clock });
   await wait(20);
-  const ask = p.d.getElementById('ask');
-  assert.ok(ask && ask.hidden, 'ふだんは隠れている');
+  assert.ok(!p.$('button[data-chk]'), '今日の✓はボタンではない');
+  assert.ok(!p.$('[data-ex="seatedrow"] .tg') && !p.$('[data-ex="seatedrow"] [data-open]'), '始める前は「入力」が無い');
   p.click('[data-start="seatedrow"]');
-  assert.ok(ask.hidden, '最初の種目は確認なし');
-  clock.t = T + 60e3; p.click('[data-start="lat"]');
-  assert.ok(!ask.hidden && ask.textContent.includes('終了しましたか'), '次の種目で確認が出る');
-  p.click('#ask [data-askno]');
-  assert.ok(ask.hidden);
-  p.click('[data-start="lat"]');
-  p.click('#ask [data-askok]');
-  assert.ok(ask.hidden);
+  p.click('[data-ex="seatedrow"] [data-set="0"] [data-step="w:1"]');
+  const inp = p.$('[data-ex="seatedrow"] [data-set="1"] [data-sf="r"]');
+  inp.value = '8'; inp.dispatchEvent(new p.w.Event('input', { bubbles: true }));
   await wait(900);
-  const s = sessOf(p);
-  assert.strictEqual(s.active, 'lat');
-  assert.strictEqual(s.items.seatedrow.endedBy, 'next');
-  assert.strictEqual(s.items.seatedrow.t1, T + 60e3);
+  let it = sessOf(p).items.seatedrow;
+  assert.ok(!it.done, '種目中は✓が付かない');
+  assert.deepStrictEqual([it.sets[0].w, it.sets[1].r], ['32.5', '8']);
+  clock.t = T + 60e3; p.click('.gym [data-stop]');
+  await wait(900);
+  it = sessOf(p).items.seatedrow;
+  assert.strictEqual(it.done, true, '種目終了で✓');
+  assert.ok(p.$('.ex.done[data-ex="seatedrow"] .tg'), '終えた種目は「直す」で開ける');
 });
 
-test('「終了しましたか？」でキャンセルしたら、何も変えない', async () => {
-  const T = Date.now(), clock = { t: T };
-  const p = open({ stored: gymPlan(), clock });
+test('前の日の記録は、手で✓を付けられる（心拍の区間は取れないので）', async () => {
+  const p = open({ stored: gymPlan() });
   await wait(20);
-  p.setAsk(() => false);
-  p.click('[data-start="seatedrow"]');
-  clock.t = T + 60e3; p.click('[data-start="lat"]');
+  p.click('#prev');
+  p.click('[data-part="shoulder"]');
+  p.click('[data-chk="shpress"]');
   await wait(900);
-  const s = sessOf(p);
-  assert.strictEqual(s.active, 'seatedrow');
-  assert.ok(!s.items.seatedrow.t1);
-  assert.ok(!(s.items.lat && s.items.lat.t0));
+  assert.strictEqual(p.get('sessions/' + addDays(today(), -1)).items.shpress.done, true);
+});
+
+test('ジム終わりは、種目の一覧より下（ページの一番下）', async () => {
+  const T = Date.now(), clock = { t: T };
+  const p = open({ stored: Object.assign(gymPlan(), srvStored()), clock, fetch: () => Promise.reject(new TypeError('x')) });
+  await wait(20);
+  p.click('[data-start="seatedrow"]');
+  clock.t = T + 60e3; p.click('.gym [data-stop]');
+  const end = p.$('[data-gymend]');
+  assert.ok(end, 'ジム終わりがある');
+  for (const sel of ['[data-ex="bike"]', '#note']) assert.ok(p.$(sel).compareDocumentPosition(end) & p.w.Node.DOCUMENT_POSITION_FOLLOWING, sel + 'より下');
+});
+
+test('体組成は 体重→筋肉量→体脂肪率 の順', async () => {
+  const p = open({ stored: gymPlan() });
+  await wait(20);
+  assert.deepStrictEqual([...p.d.querySelectorAll('[data-b]')].slice(0, 3).map(x => x.dataset.b), ['weight', 'muscle', 'fat']);
 });
 
 test('終了を押し忘れたら、最後に触ってから30分で「最後に触った時刻」で終わる', async () => {
@@ -338,7 +350,7 @@ test('有酸素・腹筋も同じ「始める／種目終了」。腹筋の内�
   await wait(20);
   p.setAsk(() => true);
   p.click('[data-start="plank"]');
-  clock.t = T + 300e3; p.click('[data-start="bike"]');
+  clock.t = T + 300e3; p.click('.gym [data-stop]'); p.click('[data-start="bike"]');
   clock.t = T + 900e3; p.click('.gym [data-stop]');
   await wait(900);
   const s = sessOf(p);
@@ -346,19 +358,20 @@ test('有酸素・腹筋も同じ「始める／種目終了」。腹筋の内�
   assert.deepStrictEqual([s.items.bike.t0, s.items.bike.t1], [T + 300e3, T + 900e3]);
 });
 
-test('間違えて始めた種目は取り消せる（前の種目は続きに戻る）', async () => {
+test('間違えて始めた種目は取り消せる（何も残らず一覧に戻る）', async () => {
   const T = Date.now(), clock = { t: T };
   const p = open({ stored: gymPlan(), clock });
   await wait(20);
-  p.setAsk(() => true);
   p.click('[data-start="seatedrow"]');
-  clock.t = T + 300e3; p.click('[data-start="lat"]');   // 押し間違い
+  clock.t = T + 300e3; p.click('.gym [data-stop]');
+  p.click('[data-start="lat"]');   // 押し間違い
   clock.t = T + 305e3; p.click('[data-cancel]');
   await wait(900);
   const s = sessOf(p);
-  assert.strictEqual(s.active, 'seatedrow', '前の種目に戻る');
-  assert.ok(!s.items.seatedrow.t1, '前の種目の終了も取り消す');
+  assert.ok(!s.active, '種目中ではなくなる');
+  assert.strictEqual(s.items.seatedrow.t1, T + 300e3, '前の種目の記録はそのまま');
   assert.ok(!s.items.lat, '間違えて始めた種目は何も残らない');
+  assert.ok(p.$('[data-start="lat"]'), '一覧に戻る');
   assert.ok(!p.$('[data-cancel]'), '取り消したらボタンは消える');
 });
 
@@ -396,20 +409,6 @@ test('やり直しの確認でキャンセルしたら、記録はそのまま',
   assert.deepStrictEqual([it.t0, it.t1], [T, T + 60e3]);
 });
 
-test('✓を外すと、時刻も消えて「始める」に戻る', async () => {
-  const T = Date.now(), clock = { t: T };
-  const p = open({ stored: gymPlan(), clock });
-  await wait(20);
-  p.click('[data-start="seatedrow"]');
-  clock.t = T + 60e3; p.click('.gym [data-stop]');
-  p.click('[data-chk="seatedrow"]');
-  await wait(900);
-  const it = sessOf(p).items.seatedrow;
-  assert.deepStrictEqual([it.done, it.t0, it.t1], [false, undefined, undefined]);
-  assert.ok(p.$('[data-start="seatedrow"]'), '始めるに戻る');
-  assert.ok(!p.$('[data-redo="seatedrow"]'));
-});
-
 test('体組成（InBody）は初めは閉じていて、開けたら操作しても閉じない', async () => {
   const p = open({ stored: gymPlan() });
   await wait(20);
@@ -429,7 +428,7 @@ test('心拍を取り込むと、種目ごとにセット数ぶんの山が出�
   await wait(20);
   p.setAsk(() => true);
   p.click('[data-start="seatedrow"]');                      // 3セット：2,5,8分ごろに終わる
-  clock.t = T + 560e3; p.click('[data-start="lat"]');      // 2セット：11,14分ごろ
+  clock.t = T + 560e3; p.click('.gym [data-stop]'); p.click('[data-start="lat"]');      // 2セット：11,14分ごろ
   clock.t = T + 880e3; p.click('.gym [data-stop]');
   const sets = [{ end: T + 120e3, peak: 110 }, { end: T + 300e3, peak: 118 }, { end: T + 480e3, peak: 125, tau: 70000 },
     { end: T + 660e3, peak: 112 }, { end: T + 840e3, peak: 114 }];
@@ -549,7 +548,7 @@ async function gymWithServer(arrived) {
   await wait(20);
   p.setAsk(() => true);
   p.click('[data-start="seatedrow"]');
-  clock.t = T + 560e3; p.click('[data-start="lat"]');
+  clock.t = T + 560e3; p.click('.gym [data-stop]'); p.click('[data-start="lat"]');
   clock.t = T + 880e3; p.click('.gym [data-stop]');
   return { p, g, fetch, clock, T };
 }
@@ -607,10 +606,10 @@ test('ジム終わりを押すと、サーバーが心拍を待って計算す�
   assert.ok(!all.includes('beatsPerMinute') && !all.includes('"pts"'), '心拍そのものは保存しない');
 });
 
-test('種目中でも「ジム終わり」で、その種目を終えて送る。そのあと種目を始めたら、ジム終わりは取り消し', async () => {
+test('ジム終わりのあとに種目を始めたら、ジム終わりは取り消し', async () => {
   const r = await gymWithServer(Infinity);
   r.clock.t = r.T + 900e3; r.p.click('[data-start="plank"]');
-  r.clock.t = r.T + 960e3; r.p.click('.gym [data-gymend]');
+  r.clock.t = r.T + 960e3; r.p.click('.gym [data-stop]'); r.p.click('[data-gymend]');
   await wait(900);
   let s = sessOf(r.p);
   assert.deepStrictEqual([s.items.plank.t1, s.gymEnd, s.active], [r.T + 960e3, r.T + 960e3, undefined]);

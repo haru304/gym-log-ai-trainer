@@ -61,6 +61,7 @@ button:disabled{opacity:.35;cursor:default}
 .ex-top{display:flex;align-items:center;gap:12px}
 .chk{flex:none;width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:22px;font-weight:700;color:transparent}
 .ex.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+span.chk{display:inline-flex;align-items:center;justify-content:center}
 .nm{min-width:0;flex:1}
 .nm b{display:block;font-weight:700;font-size:15.5px;overflow-wrap:anywhere}
 .nm small{display:block;color:var(--mute);font-size:12px;overflow-wrap:anywhere}
@@ -70,18 +71,17 @@ button:disabled{opacity:.35;cursor:default}
 .nm small.mine{color:var(--ok);font-weight:700;font-size:13px}
 .tg{flex:none;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;font-weight:700;color:var(--mute)}
 .sets{margin-top:10px}
-.sethd,.setrow{display:grid;grid-template-columns:18px minmax(0,1.25fr) 12px minmax(0,1fr) 32px;gap:6px;align-items:center}
+.sethd,.setrow{display:grid;grid-template-columns:18px minmax(0,1fr) 10px minmax(0,1fr) 26px;gap:6px;align-items:center}
 .sethd{font-size:11px;color:var(--mute);margin-bottom:2px;text-align:center}
 .setrow{margin-bottom:6px}
 .setrow .si{font-family:var(--f-head);font-weight:700;font-size:16px;color:var(--mute);text-align:center}
 .setrow .x{text-align:center;color:var(--mute)}
-.stp{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:3px;align-items:center}
+.stp{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:3px;align-items:center}
 .stp button{height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:18px;font-weight:700}
 .stp input{text-align:center;padding:0 2px}
 .setrow .del{height:44px;border-radius:9px;color:var(--mute);font-size:14px}
 .addset{width:100%;min-height:40px;border:1px dashed var(--line);border-radius:10px;font-size:13.5px;font-weight:700;color:var(--mute);margin-top:2px}
 .only{margin:10px 0 0}
-.allbtm{margin:28px 0 8px}
 .only .chip[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
 body.kb header{position:static}
 body.kb .status{display:none}
@@ -421,11 +421,13 @@ function render(){
 function renderToday(){
   if(!cur)loadCur();
   checkIdle();
-  var pl=planFor(date),plannedParts=planParts(pl),h=gymHtml();
+  /* 種目中は、終わるまでその種目だけを出す（ほかの種目・体組成・ジム終わりは隠す） */
+  if(date===jstToday()&&cur.active&&findEx(cur.active)){$main.innerHTML=focusHtml();return;}
+  var pl=planFor(date),plannedParts=planParts(pl),h="";
   if(pl&&pl.off)h+='<p class="hint">この日はジムなしの日（ほかの予定あり）です。やった場合は部位を選んで記録できます。</p>';
   if(imported(cur))h+='<p class="hint">この日は'+"ほかの記録から取り込んだものです（重さは暫定）。"+'直すとアプリの記録に置き換わります。</p>';
   if(isLocal&&!Object.keys(sessions).length&&!plan)h+='<div class="card"><p class="hint" style="margin:0 0 8px">このブラウザにはまだ記録がありません。お試し用に、作り物の記録と予定を入れられます。</p><button class="addset" data-demo="1">サンプルデータを入れる</button></div>';
-  h+=menuHtml(pl)+bodyHtml();
+  h+=bodyHtml();
   h+='<div class="chips" role="group" aria-label="今日やった部位">';
   ORDER.forEach(function(k){
     var on=cur.parts.indexOf(k)>=0,pln=plannedParts.indexOf(k)>=0;
@@ -438,7 +440,7 @@ function renderToday(){
   if(top.length){
     var tdn=top.filter(function(e){var it=cur.items[e.id];return it&&it.done;});
     var isMenu=!cur.parts.length&&!!(pl&&!pl.off&&pl.menu&&pl.menu.length);
-    h+='<section class="part"><div class="part-h"><h2>'+(isMenu?"今日のメニュー":(cur.parts.length?"ほかの部位で✅した種目":"✅した種目"))+'</h2><span class="cnt">✓ '+tdn.length+'種目</span>'+'</div>';
+    h+='<section class="part"><div class="part-h"><h2>'+(isMenu?"今日のメニュー"+(pl.time?'（'+esc(pl.time)+'）':''):(cur.parts.length?"ほかの部位で✅した種目":"✅した種目"))+'</h2><span class="cnt">✓ '+tdn.length+'種目</span>'+'</div>';
     var tl=onlyDone?tdn:tdn.concat(top.filter(function(e){return tdn.indexOf(e)<0;}));
     if(tl.length)tl.forEach(function(ex){h+=exHtml(ex);});else h+='<p class="hint">まだ✅した種目はありません。</p>';
     h+='</section>';
@@ -469,7 +471,7 @@ function renderToday(){
     h+='</section>';
   });
   h+='<div class="note"><label for="note">ひとこと（調子・違和感など）</label><textarea id="note" placeholder="例：最後のセットは8回で終了">'+esc(cur.note||"")+'</textarea></div>';
-  if(pl&&!pl.off&&pl.menu&&pl.menu.length)h+='<div class="allbtm"><button class="addset" data-all="__menu">メニュー全部✅にする</button><p class="hint">予定メニューの種目をまとめて✅にします。</p></div>';
+  h+=gymHtml();  /* ジム終わりと結果は、種目を上から終えていった先の一番下 */
   $main.innerHTML=h;
 }
 /* 部位を選ばなくても必ず出す種目：その日のメニュー（順番どおり）＋すでに✅した種目 */
@@ -483,30 +485,6 @@ function topList(pl){
   }
   return o;
 }
-function menuHtml(pl){
-  var h="";
-  var pp=planParts(pl);
-  if(pp.length){
-    var rows={must:"",opt:"",other:""};
-    pp.forEach(function(pk){exIn(pp,pk).forEach(function(ex){
-      var m=menuOf(date,ex.id);
-      if(pl.menu&&pl.menu.length&&!m)return;
-      var v=m||{w:ex.w,r:ex.r,s:ex.s},k=m&&m.tier==="must"?"must":(m&&m.tier==="opt"?"opt":"other");
-      rows[k]+='<li><span>'+esc(ex.name)+(m&&m.carry?' <small style="color:var(--accent)">繰越 '+esc(m.carry)+'から</small>':'')+(m&&m.note?'<br><small style="color:var(--mute)">'+esc(m.note)+'</small>':'')+'</span><span>'+esc(fmtVal(ex,v)||"—")+'</span></li>';
-    });});
-    h+='<div class="card mn"><h3>この日のメニュー'+(pl.time?'（'+esc(pl.time)+'）':'')+'</h3>';
-    if(rows.must)h+='<div class="lbl" style="font-size:12px;color:var(--accent);font-weight:700;margin:4px 0">必須（ここまでできれば合格）</div><ul>'+rows.must+'</ul>';
-    if(rows.opt)h+='<div class="lbl" style="font-size:12px;color:var(--mute);font-weight:700;margin:10px 0 4px">できれば（無理なら次回に繰り越し）</div><ul>'+rows.opt+'</ul>';
-    if(rows.other)h+='<ul>'+rows.other+'</ul>';
-    h+=(pl.reason?'<p class="why">'+esc(pl.reason)+'</p>':'')+'</div>';
-  }else if(pl&&pl.reason)h+='<p class="hint">'+esc(pl.reason)+'</p>';
-  if(plan&&plan.carry&&plan.carry.length){
-    h+='<div class="card mn"><h3>持ち越し中</h3><ul>';
-    plan.carry.forEach(function(c){h+='<li><span>'+esc(c.label)+'</span><span>'+esc(c.from?md(c.from)+"から":"")+'</span></li>';});
-    h+='</ul><p class="why">できなかった分は消えずにここに残り、次のジム日のメニューに入ります。</p></div>';
-  }
-  return h;
-}
 var bodyOpen=false;
 document.addEventListener("toggle",function(e){if(e.target.classList&&e.target.classList.contains("bodycard"))bodyOpen=e.target.open;},true);
 function bodyHtml(){
@@ -516,8 +494,8 @@ function bodyHtml(){
   var h='<details class="card bodycard"'+open+'><summary><span style="flex:1">体組成（InBody）</span>'+tag+'</summary>';
   if(need&&!b.weight)h+='<p class="hint">週の最初にジムへ来た日に測って入れてください。食事と飲酒の状況も一緒に。</p>';
   h+='<div class="bd"><label class="fld"><span>体重 kg</span><input type="text" inputmode="decimal" data-b="weight" value="'+esc(b.weight||"")+'"></label>'
-   +'<label class="fld"><span>体脂肪率 %</span><input type="text" inputmode="decimal" data-b="fat" value="'+esc(b.fat||"")+'"></label>'
-   +'<label class="fld"><span>筋肉量 kg</span><input type="text" inputmode="decimal" data-b="muscle" value="'+esc(b.muscle||"")+'"></label></div>';
+   +'<label class="fld"><span>筋肉量 kg</span><input type="text" inputmode="decimal" data-b="muscle" value="'+esc(b.muscle||"")+'"></label>'
+   +'<label class="fld"><span>体脂肪率 %</span><input type="text" inputmode="decimal" data-b="fat" value="'+esc(b.fat||"")+'"></label></div>';
   h+='<div class="lbl">食事</div><div class="chips">'
    +'<button class="chip" data-meal="before" aria-pressed="'+(b.meal==="before")+'">食前</button>'
    +'<button class="chip" data-meal="after" aria-pressed="'+(b.meal==="after")+'">食後</button></div>'
@@ -555,7 +533,9 @@ function ensureSets(ex){
   return it;
 }
 function exHtml(ex){
-  var it=cur.items[ex.id]||{},b=baseOf(ex),done=!!it.done,open=!!openEx[ex.id];
+  /* 今日の種目：始める前は入力できない（始めたら開く・終えたら「直す」で開ける）。✓は種目終了で付き、手では付けない */
+  var it=cur.items[ex.id]||{},b=baseOf(ex),done=!!it.done,isT=date===jstToday(),act=isT&&cur.active===ex.id;
+  var canOpen=!isT||done,open=act||(canOpen&&!!openEx[ex.id]);
   var sub=ex.note?esc(ex.note):"";
   var lv=fmtVal(ex,b);
   if(lv){
@@ -563,15 +543,14 @@ function exHtml(ex){
     else sub+=(sub?"　":"")+(b.date?"前回 "+esc(lv)+"（"+md(b.date)+"）":"目安 "+esc(lv));
   }
   var mine=done?fmtVal(ex,it):"";
-  var h='<div class="ex'+(done?" done":"")+(open?" open":"")+'" data-ex="'+ex.id+'"><div class="ex-top"><button class="chk" data-chk="'+ex.id+'" aria-pressed="'+done+'" aria-label="'+esc(ex.name)+'を実施">✓</button>'
-    +'<div class="nm"><button class="nmb" data-open="'+ex.id+'" aria-expanded="'+open+'"><b>'+esc(ex.name)+'</b>'
+  var h='<div class="ex'+(done?" done":"")+(open?" open":"")+'" data-ex="'+ex.id+'"><div class="ex-top">'+(isT?'<span class="chk" role="img" aria-label="'+(done?'終了済み':'まだ')+'">✓</span>':'<button class="chk" data-chk="'+ex.id+'" aria-pressed="'+done+'" aria-label="'+esc(ex.name)+'を実施">✓</button>')
+    +'<div class="nm"><button class="nmb"'+(canOpen?' data-open="'+ex.id+'" aria-expanded="'+open+'"':'')+'><b>'+esc(ex.name)+'</b>'
     +(done?'<small class="mine">'+esc(mine||"✓")+'</small>':'')
     +((!done||open)&&sub?'<small>'+sub+'</small>':'')+'</button>'
     +((!done||open)?linksOf(ex):'')+'</div>'
-    +'<button class="tg" data-open="'+ex.id+'" aria-label="'+(open?"閉じる":"入力を開く")+'">'+(open?"閉じる":(done?"直す":"入力"))+'</button></div>';
-  if(date===jstToday()){
-    if(cur.active===ex.id)h+='<button class="setdone" data-stop="'+ex.id+'">種目終了<small>'+hm(it.t0)+'から</small></button>';
-    else if(!it.t0||!it.done)h+='<button class="setdone start" data-start="'+ex.id+'">始める</button>';
+    +(canOpen&&!act?'<button class="tg" data-open="'+ex.id+'" aria-label="'+(open?"閉じる":"入力を開く")+'">'+(open?"閉じる":(done?"直す":"入力"))+'</button>':'')+'</div>';
+  if(isT&&!act){
+    if(!it.t0||!it.done)h+='<button class="setdone start" data-start="'+ex.id+'">始める</button>';
     else if(it.t1)h+='<div class="when"><span class="meta">'+hm(it.t0)+'〜'+hm(it.t1)+(it.endedBy==="auto"?'（終了の押し忘れ）':'')+'</span><button class="redo" data-redo="'+ex.id+'">やり直す</button></div>';
   }
   if(open){
@@ -640,11 +619,11 @@ function startEx(id,ok){
   }
   var ex=findEx(id),before=cur.items[id]?JSON.parse(JSON.stringify(cur.items[id])):null;
   cur.undo={id:id,item:before,prev:prevId||null};  /* 「間違えて始めた」で、押す前に戻す */
-  setDone(ex,true);
-  var it=cur.items[id];it.t0=now;delete it.t1;delete it.endedBy;
+  fillTarget(ex);
+  var it=cur.items[id];it.done=false;it.t0=now;delete it.t1;delete it.endedBy;
   cur.active=id;cur.lastTouch=now;openEx[id]=true;delete cur.effort;delete cur.gymEnd;series=null; /* 種目が増えるので計算は取り込み直し */
 }
-function endEx(id,t,by){var it=cur.items[id];if(it){it.t1=Math.max(t,it.t0);it.endedBy=by;}delete cur.active;delete cur.undo;openEx[id]=false;}
+function endEx(id,t,by){var it=cur.items[id];if(it){it.t1=Math.max(t,it.t0);it.endedBy=by;it.done=true;}delete cur.active;delete cur.undo;openEx[id]=false;}
 /* 間違えて始めた：押す前の状態に戻す。次の種目として始めていたなら、前の種目を続きに戻す */
 function cancelEx(){
   var u=cur.undo;if(!u||u.id!==cur.active)return;
@@ -669,13 +648,15 @@ function historyOf(){
     .sort().reverse().slice(0,HISTORY_N).map(function(d){return sessions[d].effort.sum;});
 }
 function fmtN(v,u){return v==null?"—":v+u;}
+/* 種目中の画面：その種目の入力欄と「種目終了」だけ */
+function focusHtml(){
+  var id=cur.active,ex=findEx(id),it=cur.items[id];
+  return '<div class="gym"><h3>'+esc(ex.name)+'　'+hm(it.t0)+'から</h3><p class="meta">終わるまでこの種目だけを出します。重さ・回数が目標と違ったら直してください。'+IDLE_MIN+'分何も触らなければ、最後に触った時刻で終わります。</p></div>'
+    +exHtml(ex)
+    +'<div class="gym"><button class="big" data-stop="'+id+'">種目終了</button>'
+    +(cur.undo&&cur.undo.id===id?'<button class="sub" data-cancel="'+id+'">間違えて始めた（取り消す）</button>':'')+'</div>';
+}
 function gymHtml(){
-  if(cur.active){
-    var it=cur.items[cur.active];
-    return '<div class="gym"><h3>'+esc(exName(cur.active))+'　'+hm(it.t0)+'から</h3><p class="meta">重さ・回数が目標と違ったら、下の種目の欄で直してください。次の種目の「始める」を押すと、こちらは終了として記録します。'+IDLE_MIN+'分何も触らなければ、最後に触った時刻で終わります。</p><button class="big" data-stop="'+cur.active+'">種目終了</button>'
-      +(cur.undo&&cur.undo.id===cur.active?'<button class="sub" data-cancel="'+cur.active+'">間違えて始めた（取り消す）</button>':'')
-      +(srv()?'<button class="sub" data-gymend="1">'+(date===jstToday()?'今日':md(date))+'のジム終わり（この種目も終了）</button>':'')+'</div>';
-  }
   var bs=blocksOf(cur),has=cur.effort&&cur.effort.sum,h="";
   if(has)h+=effortHtml()+seriesHtml();
   if(bs.length&&srv()){
@@ -685,7 +666,6 @@ function gymHtml(){
       +(outbox().indexOf(date)>=0?'<br>まだサーバーに送れていません。つながったら送ります。':(pendingSrv.indexOf(date)>=0?'<br>サーバーは心拍を待っています。':''))+'</p>';
   }
   if(h)return '<div class="gym">'+h+'</div>';
-  if(date===jstToday()&&!bs.length)return '<p class="hint">種目の「始める」を押してから、その種目のセットと休みを繰り返し、終わったら「種目終了」。押した時刻の間の心拍から、セットごとの山と戻りを出します。</p>';
   return "";
 }
 function effortHtml(){
@@ -1003,33 +983,32 @@ document.addEventListener("click",function(e){
   if(el.dataset.step||el.dataset.delset||el.dataset.addset){
     var rw=el.closest("[data-ex]");if(!rw)return;
     var xe=findEx(rw.dataset.ex),xi=ensureSets(xe),sr=el.closest("[data-set]"),si=sr?+sr.dataset.set:-1;
-    if(el.dataset.addset){var lastS=xi.sets[xi.sets.length-1]||{w:"",r:""};xi.sets.push({w:lastS.w,r:lastS.r});xi.done=true;}
-    else if(el.dataset.delset){xi.sets.splice(si,1);if(!xi.sets.length){xi.done=false;xi.w="";xi.r="";xi.s="";delete xi.sets;openEx[xe.id]=false;}}
+    if(el.dataset.addset){var lastS=xi.sets[xi.sets.length-1]||{w:"",r:""};xi.sets.push({w:lastS.w,r:lastS.r});}
+    else if(el.dataset.delset){xi.sets.splice(si,1);if(!xi.sets.length){delete xi.sets;if(cur.active!==xe.id){xi.done=false;xi.w="";xi.r="";xi.s="";openEx[xe.id]=false;}}}
     else{
       var sp2=el.dataset.step.split(":"),f2=sp2[0],dir=+sp2[1],v0=parseFloat(xi.sets[si][f2]);if(isNaN(v0))v0=0;
       var stp=f2==="r"?1:(v0<10||(v0===10&&dir<0)?1:2.5),nv=Math.max(0,v0+dir*stp);
-      xi.sets[si][f2]=String(Math.round(nv*100)/100);xi.done=true;
+      xi.sets[si][f2]=String(Math.round(nv*100)/100);
     }
     if(xi.sets)summarize(xi);
     touch();render();return;
   }
-  if(el.dataset.chk){toggle(el.dataset.chk);touch();render();return;}
-  if(el.dataset.all){
-    if(el.dataset.all==="__menu")topList(planFor(date)).forEach(function(ex){if(menuOf(date,ex.id))setDone(ex,true);});
-    else exIn(cur.parts,el.dataset.all).forEach(function(ex){if(menuOf(date,ex.id))setDone(ex,true);});
-    touch();render();return;
-  }
+  if(el.dataset.chk&&date!==jstToday()){toggle(el.dataset.chk);touch();render();return;}
 });
 function findEx(id){for(var k in EX)for(var i=0;i<EX[k].length;i++)if(EX[k][i].id===id)return EX[k][i];return null;}
 function setDone(ex,on){
   var it=cur.items[ex.id]||(cur.items[ex.id]={});
-  if(on){
-    if(ex.kind==="free"){var b=baseOf(ex);if(!it.w&&b.w)it.w=b.w;}
-    else{ensureSets(ex);it=cur.items[ex.id];summarize(it);}
-  }
+  if(on)it=fillTarget(ex);
   it.done=on;
   /* ✓を外したら、始めた・終えた時刻も消す（その種目は「始める」に戻る） */
   if(!on){delete it.t0;delete it.t1;delete it.endedBy;if(cur.active===ex.id){delete cur.active;delete cur.undo;}delete cur.effort;}
+}
+/* 目標の重さ×回数×セットを入れる（もう入っていればそのまま）。✓は付けない */
+function fillTarget(ex){
+  var it=cur.items[ex.id]||(cur.items[ex.id]={});
+  if(ex.kind==="free"){var b=baseOf(ex);if(!it.w&&b.w)it.w=b.w;}
+  else{it=ensureSets(ex);summarize(it);}
+  return it;
 }
 function toggle(id){var ex=findEx(id),it=cur.items[id];setDone(ex,!(it&&it.done));}
 document.addEventListener("input",function(e){
@@ -1040,15 +1019,13 @@ document.addEventListener("input",function(e){
     var r0=t.closest("[data-ex]"),s0=t.closest("[data-set]");if(!r0||!s0)return;
     var i0=ensureSets(findEx(r0.dataset.ex));
     if(!i0.sets[+s0.dataset.set])return;
-    i0.sets[+s0.dataset.set][t.dataset.sf]=t.value;i0.done=true;summarize(i0);
-    r0.classList.add("done");var c0=r0.querySelector(".chk");if(c0)c0.setAttribute("aria-pressed","true");
+    i0.sets[+s0.dataset.set][t.dataset.sf]=t.value;summarize(i0);
     touch();return;
   }
   var f=t.dataset&&t.dataset.f;if(!f)return;
   var row=t.closest("[data-ex]");if(!row)return;
   var id=row.dataset.ex,it=cur.items[id]||(cur.items[id]={});
   it[f]=t.value;
-  if(!it.done&&t.value){it.done=true;row.classList.add("done");var c=row.querySelector(".chk");if(c)c.setAttribute("aria-pressed","true");}
   touch();
 });
 document.addEventListener("focusin",function(e){
