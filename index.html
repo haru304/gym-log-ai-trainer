@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ジム記録</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.jok{color:#1a7f37;font-weight:600}.jng{color:#b42318;font-weight:600}
+</style>
 <style>
 /* Layout: one-handed phone log. Sticky date bar on top, tabs below, exercise rows as two-line cards. Month tab = calendar grid + part tally. */
 :root{
@@ -676,10 +677,12 @@ function effortHtml(){
     h+=s.score==null?'<p class="meta">追い込み度：比べる日が足りません（あと'+Math.max(1,need)+'回）。値は残しておき、そろうと点数が出ます。</p>'
       :'<div class="score">'+s.score+'</div><p class="meta">追い込み度（0〜100。直近'+hn+'回の自分と比べて）</p>';
     if(e.partial)h+='<p class="meta">心拍が全部は届かなかったので、届いた分で計算しています。</p>';
+    var cs=Effort.cleanSummary(e.rows);
     h+='<ul class="eff"><li><span>心拍と合わせた種目</span><span>'+s.matched+'/'+s.exercises+'</span></li>'
       +'<li><span>見つかった山（セット）</span><span>'+s.peaks+'/'+s.sets+'</span></li>'
-      +'<li><span>上がり幅の平均</span><span>'+fmtN(s.riseAvg,"bpm")+'</span></li>'
-      +'<li><span>60秒で戻った割合</span><span>'+fmtN(s.recPctAvg,"%")+'</span></li>'
+      +'<li><span>判定が○の種目</span><span>'+cs.usable+'/'+(e.rows||[]).length+'</span></li>'
+      +'<li><span>上がり幅の平均（○の種目）</span><span>'+fmtN(cs.riseAvg,"bpm")+'</span></li>'
+      +'<li><span>60秒で戻った割合（○の種目・計算外れを除く）</span><span>'+fmtN(cs.recPctAvg,"%")+'</span></li>'
       +'<li><span>山の間隔（セット＋休み）</span><span>'+fmtN(s.cycleAvg,"秒")+'</span></li>'
       +'<li><span>量（重さ×回数）</span><span>'+s.volume+'kg</span></li></ul>';
     (e.rows||[]).forEach(function(r){
@@ -687,9 +690,11 @@ function effortHtml(){
       h+='<p class="meta" style="margin:10px 0 0"><b>'+esc(ex?ex.name:r.id)+'</b>　'+hm(r.t0)+'〜'+hm(r.t1)+(r.auto?'（終了の押し忘れ）':'')+'　'+esc(ex?fmtVal(ex,it):"")+'</p><ul class="eff">';
       if(!r.ok)h+='<li><span>心拍</span><span>この時間の心拍が足りません</span></li>';
       else{
+        var jg=Effort.judge(r);
+        h+='<li><span>判定</span><span class="'+(jg.use?'jok':'jng')+'">'+jg.label+'</span></li>';
         h+='<li><span>この種目の点数</span><span>'+(r.score!=null?r.score+'点':'同じ種目が3回たまると出ます')+'</span></li>';
         h+='<li><span>平均・最高</span><span>'+r.avg+'・'+r.max+'（始め '+r.base+'）</span></li>';
-        r.peaks.forEach(function(p,i){h+='<li><span>山'+(i+1)+'</span><span>'+p.bpm+'（+'+p.rise+'）'+(p.recPct!=null?'・戻り '+p.recPct+'%':'')+'</span></li>';});
+        r.peaks.forEach(function(p,i){h+='<li><span>山'+(i+1)+'</span><span>'+p.bpm+'（+'+p.rise+'）'+(p.recPct!=null?'・戻り '+p.recPct+'%'+(jg.bad.indexOf(i)>=0?'（計算外れ）':''):'')+'</span></li>';});
         if(r.n&&r.peaks.length<r.n)h+='<li><span>山</span><span>'+r.peaks.length+'/'+r.n+'セットぶんしか見つかりません</span></li>';
       }
       h+='</ul>';

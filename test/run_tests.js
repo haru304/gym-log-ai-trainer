@@ -448,6 +448,8 @@ test('心拍を取り込むと、種目ごとにセット数ぶんの山が出�
   assert.ok(dp.length > 600 && js.length < 3000, '保存の大きさ ' + js.length);
   const t = p.text();
   assert.ok(t.includes('5/5'), '見つかった山');
+  assert.ok(t.includes('判定') && t.includes('○ 使える'), '種目ごとの判定が出る');
+  assert.ok(t.includes('判定が○の種目'), 'その日のまとめに○の種目数');
   assert.ok(t.includes('比べる日が足りません'), '過去が無い日は点数を出さない');
   assert.ok(t.includes('山3') && t.includes('125（+45）'), t.slice(0, 600));
 });

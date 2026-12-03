@@ -247,7 +247,9 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
     minProm: 5,        // 目立ちがこれより小さい山はセットとみなさない
     recSec: 60,        // 戻り＝山からこの秒数で何bpm下がったか
     minCover: 0.8,     // 区間の15秒ごとに心拍がある割合がこれ未満なら測らない
-    minHistory: 3      // これより少ないと「比べる相手が少ない」
+    minHistory: 3,     // これより少ないと「比べる相手が少ない」
+    judgeRiseAvg: 15,  // 判定：種目の上がり幅の平均がこれ未満なら「山が小さく使えない」
+    judgeRiseMin: 10   // 判定：上がり幅がこれ未満の山が1つでもあれば「山が小さく使えない」
   };
 
   function sortHr(hr) {
@@ -419,7 +421,33 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
     return now - lastTouch >= (idleMin || 30) * 60000 ? lastTouch : null;
   }
 
-  var api = { CFG: CFG, perExercise: perExercise, findPeaks: findPeaks, summarize: summarize, score: score, scoreExercise: scoreExercise, series: series, autoEnd: autoEnd, searchEnd: searchEnd };
+  /* 判定：保存した種目のまとめ（row）だけから、決まった基準で付ける（ページで表示する用）。
+   * 握る種目などは山が小さく、普段の揺れと見分けられないので「使えない」と出す。
+   * 戻りが0〜100%の外の山は、始まりより下がった・ジム後に歩き出した等の計算外れとして印を付ける。 */
+  function badRec(p) { return p.recPct !== null && p.recPct !== undefined && (p.recPct < 0 || p.recPct > 100); }
+  function judge(row) {
+    var pk = (row && row.peaks) || [];
+    var bad = [];
+    pk.forEach(function (p, i) { if (badRec(p)) bad.push(i); });
+    if (!row || !row.ok) return { use: false, label: '心拍なし', bad: bad };
+    if (!pk.length) return { use: false, label: '✕ 山が見つからない', bad: bad };
+    var rises = pk.map(function (p) { return p.rise; });
+    if (mean(rises) < CFG.judgeRiseAvg || Math.min.apply(null, rises) < CFG.judgeRiseMin) return { use: false, label: '✕ 山が小さく使えない', bad: bad };
+    return { use: true, label: '○ 使える', bad: bad };
+  }
+  /* 使える種目・計算外れでない戻りだけで出し直した平均（その日のまとめの表示用） */
+  function cleanSummary(rows) {
+    var rises = [], recs = [], n = 0;
+    (rows || []).forEach(function (r) {
+      if (!judge(r).use) return;
+      n++;
+      r.peaks.forEach(function (p) { rises.push(p.rise); if (p.recPct !== null && p.recPct !== undefined && !badRec(p)) recs.push(p.recPct); });
+    });
+    return { usable: n, total: (rows || []).length,
+      riseAvg: r1(mean(rises)), recPctAvg: recs.length ? Math.round(mean(recs)) : null };
+  }
+
+  var api = { CFG: CFG, perExercise: perExercise, findPeaks: findPeaks, summarize: summarize, score: score, scoreExercise: scoreExercise, series: series, autoEnd: autoEnd, searchEnd: searchEnd, judge: judge, cleanSummary: cleanSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Effort = api;
 })(globalThis);

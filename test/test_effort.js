@@ -131,4 +131,16 @@ ok('推移のグラフ用に、種目の区間を5秒ごとの平均にする', 
   assert.ok(Math.max(...s.map(x => x[1])) >= 120);
 });
 
+ok('判定：上がり幅が小さい種目は「使えない」、戻りが0〜100%の外の山は計算外れ', () => {
+  const good = { ok: true, n: 3, peaks: [{ rise: 30, recPct: 60 }, { rise: 25, recPct: 120 }, { rise: 28, recPct: 50 }] };
+  const small = { ok: true, n: 3, peaks: [{ rise: 8, recPct: 140 }, { rise: 18, recPct: 90 }, { rise: 12, recPct: -100 }] };
+  const oneLow = { ok: true, n: 2, peaks: [{ rise: 30, recPct: 50 }, { rise: 9, recPct: 50 }] };
+  assert.deepStrictEqual(E.judge(good), { use: true, label: '○ 使える', bad: [1] });
+  assert.deepStrictEqual(E.judge(small), { use: false, label: '✕ 山が小さく使えない', bad: [0, 2] });
+  assert.strictEqual(E.judge(oneLow).use, false);
+  assert.strictEqual(E.judge({ ok: false, peaks: [] }).label, '心拍なし');
+  const cs = E.cleanSummary([good, small, { ok: false, peaks: [] }]);
+  assert.deepStrictEqual(cs, { usable: 1, total: 3, riseAvg: 27.7, recPctAvg: 55 });
+});
+
 console.log(`\n${n}件すべて通過`);
