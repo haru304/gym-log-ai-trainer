@@ -589,6 +589,11 @@ test('ジム終わりを押すと、サーバーが心拍を待って計算す�
   const f = r.g.file(today());
   assert.ok(f.gymEnd && !f.effort);
   assert.deepStrictEqual(f.blocks.map(b => [b.id, b.n]), [['seatedrow', 3], ['lat', 2]]);
+  // ノートにそのまま出す要約：名前・重さ×回数・メニューにあってやらなかった種目（AIが写さなくて済む）
+  assert.strictEqual(f.log.title, '背中');
+  assert.deepStrictEqual(f.log.rows.map(x => x.id), ['seatedrow', 'lat']);
+  assert.ok(f.log.rows.every(x => x.name && /kg×10/.test(x.val)), JSON.stringify(f.log.rows));
+  assert.strictEqual(f.log.missed.length, 2);
   assert.ok(r.p.text().includes('スマホのFitbitアプリを1回開いて'), r.p.text().slice(0, 200));
   assert.ok(r.p.text().includes('サーバーは心拍を待っています'));
   r.g.ctx.tick();

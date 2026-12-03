@@ -755,6 +755,17 @@ function queuePush(d){if(!srv())return;var a=outbox();if(a.indexOf(d)<0)a.push(d
 function blocksFor(s){
   return blocksOf(s).map(function(b){var ex=findEx(b.id);return {id:b.id,t0:b.it.t0,t1:b.it.t1,auto:b.it.endedBy==="auto",n:ex?setCount(ex,b.it):1,volume:volOf(b.it)};});
 }
+/* ノート（Obsidian）にそのまま出せる、その日の記録の要約。サーバーは受け取ったまま保存し、
+   ノート側（Dataview）はこれを表にするだけ。AIが写さなくて済むように、名前と表示の形はここで決める */
+function logFor(s){
+  var pl=planFor(s.date),rows=[],missed=[],items=s.items||{};
+  var ids=Object.keys(items).filter(function(k){return items[k]&&items[k].done&&findEx(k);});
+  ids.sort(function(a,b){var x=items[a].t0||Infinity,y=items[b].t0||Infinity;return x-y;});
+  ids.forEach(function(k){var ex=findEx(k);rows.push({id:k,name:ex.name,val:fmtVal(ex,items[k])||"未入力"});});
+  ((pl&&pl.menu)||[]).forEach(function(m){var ex=findEx(m.id);if(ex&&!(items[m.id]&&items[m.id].done))missed.push(ex.name);});
+  var parts=sessParts(s).map(function(k){return PARTS[k]?PARTS[k].name:k;});
+  return {title:(pl&&pl.title)||parts.join("＋")||"ジム",rows:rows,missed:missed,note:s.note||""};
+}
 /* 送信待ちの日を1日ずつ送る。送っている間に直した日は、もう一度送る */
 function pushOutbox(){
   if(srvBusy||!srv())return;
@@ -762,7 +773,7 @@ function pushOutbox(){
   var d=a[0],s=sessions[d];
   if(!s){setOutbox(a.slice(1));pushOutbox();return;}
   var body=JSON.parse(JSON.stringify(s)),sent=s.updated;
-  delete body.effort;delete body.undo;body.blocks=blocksFor(body);
+  delete body.effort;delete body.undo;body.blocks=blocksFor(body);body.log=logFor(body);
   srvBusy=true;
   srvCall({type:"session",session:body}).then(function(r){
     srvBusy=false;
