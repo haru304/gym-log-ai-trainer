@@ -146,6 +146,10 @@ details li.d{color:var(--ink)}
 .tl b{text-align:right;font-variant-numeric:tabular-nums}
 .tl .last{grid-column:2/4;margin-top:-4px;font-size:11.5px;color:var(--mute)}
 .src{font-size:10.5px;font-weight:700;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.demobar{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:12px;background:#fff4e0;color:#6b3a00;border:1px solid #f0c27a;font-size:13px;font-weight:700}
+.demobar[hidden]{display:none}
+.demobar span{flex:1}
+.demobar button{flex:none;min-height:32px;padding:0 10px;border-radius:10px;background:#ffffff;border:1px solid #f0c27a;color:#6b3a00;font-size:12px;font-weight:700}
 .status{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);border-top:1px solid var(--line);
   padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));
   font-size:13px;color:var(--mute);text-align:center}
@@ -191,6 +195,8 @@ details li.d{color:var(--ink)}
 
 <div class="wrap" id="root">
   <header>
+    <!-- お試し（作り物のデータ）で開いているときだけ出す -->
+    <div class="demobar" id="demobar" hidden><span>お試し用の作り物のデータです（本物の記録ではありません）</span><button data-wipe="1">消す</button></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-today" data-tab="today" aria-selected="true">記録</button>
       <button role="tab" id="t-month" data-tab="month" aria-selected="false">月</button>
@@ -414,6 +420,7 @@ function render(){
   document.getElementById("dlabel").firstChild.nodeValue=p.m+"/"+p.d+"("+p.w+")";
   document.getElementById("dplan").textContent=pl?pl.title+(date===jstToday()?"　今日":""):(date===jstToday()?"今日":"予定なし");
   document.getElementById("gotoday").hidden=(date===jstToday());
+  document.getElementById("demobar").hidden=!isDemo();
   document.getElementById("datebar").hidden=(tab!=="today");
   ["today","month","hist"].forEach(function(k){document.getElementById("t-"+k).setAttribute("aria-selected",String(tab===k));});
   if(tab==="today")renderToday();else if(tab==="month")renderMonth();else renderHist();
@@ -1123,6 +1130,8 @@ function localTools(){
     +(srv()?'<p class="hint" style="margin:6px 0 0">つながっています'+(outbox().length?'（'+outbox().length+'日分が送信待ち）':'')+'</p>':'')
     +'<button class="addset" data-wipe="1" style="margin-top:8px">このブラウザの記録を全部消す</button></div>';
 }
+/* お試しのデータを入れたブラウザか（「全部消す」で印も消える） */
+function isDemo(){try{return isLocal&&localStorage.getItem(LKEY+"demo")==="1";}catch(_){return false;}}
 function wipeLocal(){
   ask("このブラウザに保存した記録・予定・追い込み度・サーバーの設定を全部消します（サーバーにある記録は消えません）。元に戻せません。","全部消す",wipeNow);
 }
@@ -1173,7 +1182,8 @@ function seedDemo(){
        reason:"スミスは10回×3セットに届いていないので据え置き。"}
     ]
   });
-  setStatus("サンプルデータを入れました");
+  try{localStorage.setItem(LKEY+"demo","1");}catch(_){}
+  render();setStatus("サンプルデータを入れました");
 }
 
 function start(){

@@ -509,6 +509,26 @@ test('前の日の記録には「始める」を出さない'
   assert.ok(!p.$('[data-start]'));
 });
 
+test('お試しのデータを入れると上に「作り物のデータ」の帯が出て、消すと帯も消える', async () => {
+  const p = open();
+  await wait(20);
+  assert.strictEqual(p.$('#demobar').hidden, true, '最初は出さない');
+  p.click('[data-demo]');
+  await wait(20);
+  assert.strictEqual(p.$('#demobar').hidden, false, 'お試しでは出す');
+  assert.ok(p.$('#demobar').textContent.includes('作り物'));
+  p.setAsk(() => true);
+  p.click('#demobar [data-wipe]');
+  await wait(900);
+  assert.strictEqual(p.$('#demobar').hidden, true, '消したら出さない');
+});
+
+test('本物の記録だけのブラウザでは、お試しの帯は出さない', async () => {
+  const p = open({ stored: { 'gymlog:sessions/2026-12-01': JSON.stringify({ date: '2026-12-01', parts: ['legs'], items: {} }) } });
+  await wait(20);
+  assert.strictEqual(p.$('#demobar').hidden, true);
+});
+
 test('「このブラウザの記録を全部消す」で、保存したものが全部消える', async () => {
   const p = open();
   await wait(20);
